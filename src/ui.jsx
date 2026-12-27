@@ -1,0 +1,320 @@
+import React, { useRef, useEffect } from "react";
+import {
+  X,
+  Check,
+  Bookmark,
+  Sparkles,
+  BadgeCheck,
+  Moon,
+  Sunrise,
+  Leaf,
+  Headphones,
+  BookOpen,
+  Brush,
+  Music,
+  Users,
+  Wind,
+  CigaretteOff,
+  AlarmClock,
+  Armchair,
+  UserRoundPlus,
+  Clock3,
+  MessageCircle,
+  Building2,
+  DoorOpen,
+} from "lucide-react";
+import { score, answer } from "./matching";
+export function Logo() {
+  return (
+    <span className="logo">
+      <svg viewBox="0 0 44 42" width="40" fill="none" aria-hidden="true">
+        <g
+          stroke="currentColor"
+          strokeWidth="3.5"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        >
+          <path d="M4 7v30M40 13v24M4 15h36M4 32h36M29 15v17m0-9h11" />
+          <path d="M10 14v-3q0-2 2-2h7q2 0 2 2v3m-11 17v-3q0-2 2-2h7q2 0 2 2v3" />
+        </g>
+        <path fill="#eeac29" d="M31 0q1 5.5 6 6-5 1-6 6-1-5-6-6 5-1 6-6" />
+      </svg>
+      BunkBuddy
+    </span>
+  );
+}
+export function Avatar({ person: p, size = 42 }) {
+  const i = p.portrait;
+  return (
+    <span
+      className={"avatar " + (i != null ? "seed" : "")}
+      style={{
+        width: size,
+        height: size,
+        fontSize: size * 0.33,
+        backgroundPosition:
+          i != null
+            ? ((i % 4) * 100) / 3 + "% " + (Math.floor(i / 4) * 100) / 3 + "%"
+            : undefined,
+      }}
+    >
+      {p.photo ? (
+        <img alt="" src={p.photo} />
+      ) : i == null ? (
+        p.name
+          .trim()
+          .split(/\s+/)
+          .map((w) => w[0])
+          .join("")
+          .slice(0, 2)
+          .toUpperCase()
+      ) : null}
+    </span>
+  );
+}
+export function Modal({ title, children, close, wide = false }) {
+  const ref = useRef();
+  useEffect(() => {
+    const el = ref.current;
+    el.showModal();
+    document.body.style.overflow = "hidden";
+    return () => {
+      el.close();
+      document.body.style.overflow = "";
+    };
+  }, []);
+  return (
+    <dialog
+      className={wide ? "wide" : ""}
+      ref={ref}
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current) {
+          let r = e.target.getBoundingClientRect();
+          if (
+            e.clientX < r.left ||
+            e.clientY < r.top ||
+            e.clientX > r.right ||
+            e.clientY > r.bottom
+          )
+            close();
+        }
+      }}
+      aria-label={title}
+    >
+      <div className="modalHead">
+        <h2>{title}</h2>
+        <button className="icon" aria-label="Close" onClick={close}>
+          <X />
+        </button>
+      </div>
+      <div className="modalBody stack">{children}</div>
+    </dialog>
+  );
+}
+export function Select({ title, options, value, set, empty }) {
+  return (
+    <label className="field">
+      {title}
+      <select
+        aria-label={title}
+        value={value}
+        onChange={(e) => set(e.target.value)}
+      >
+        {empty && <option value="">{empty}</option>}
+        {options.map((v) => (
+          <option key={v}>{v}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+export function Empty({ title, children }) {
+  return (
+    <div className="empty">
+      <DoorOpen size={34} />
+      <h3>{title}</h3>
+      {children}
+    </div>
+  );
+}
+export function Verified() {
+  return (
+    <BadgeCheck
+      size={18}
+      fill="#2385e5"
+      stroke="white"
+      aria-label="Campus member"
+      className="verified"
+    />
+  );
+}
+export function Match({ p, me }) {
+  return (
+    <span className="match">
+      <Sparkles size={14} fill="currentColor" />
+      {score(me, p)}% match
+    </span>
+  );
+}
+export function Tags({ p }) {
+  const tags = [
+    [
+      [Sunrise, "Early bird", "gold"],
+      [AlarmClock, "Flexible", "blue"],
+      [Moon, "Night owl", "purple"],
+    ][p.prefs[0]],
+    [
+      [Armchair, "Relaxed", "blue"],
+      [Brush, "Tidy", "green"],
+      [Sparkles, "Very tidy", "green"],
+    ][p.prefs[1]],
+    [
+      [Leaf, "Veg", "green"],
+      [Leaf, "Eggetarian", "gold"],
+      [Wind, "Non-veg", "blue"],
+    ][p.prefs[4]],
+  ];
+  if (p.prefs[4] === 2 || p.prefs[7] === 0)
+    tags[2] = [
+      [Headphones, "Quiet", "gold"],
+      [Music, "Music", "gold"],
+      [Users, "Lively", "blue"],
+    ][p.prefs[7]];
+  if (p.prefs[3] === 1 && p.prefs[4] === 0)
+    tags.splice(
+      1,
+      2,
+      [BookOpen, "Flexible study", "blue"],
+      [Leaf, "Veg", "green"],
+    );
+  if (p.prefs[0] === 1 && p.prefs[2] === 0)
+    tags[1] = [CigaretteOff, "Non-smoker", "green"];
+  return (
+    <div className="tags">
+      {tags.map(([Icon, t, c]) => (
+        <span key={t} className={c}>
+          <Icon size={15} />
+          {t}
+        </span>
+      ))}
+    </div>
+  );
+}
+export function Connect({ p, ctx }) {
+  const { d, act, chat } = ctx;
+  const status = d.links[p.id];
+  if (status === "connected")
+    return (
+      <button className="primary" onClick={() => chat(p)}>
+        <MessageCircle />
+        Message
+      </button>
+    );
+  if (status === "incoming")
+    return (
+      <button
+        className="primary"
+        onClick={() => act("accept", p.id, null, "Connection accepted")}
+      >
+        <Check />
+        Accept
+      </button>
+    );
+  if (status === "outgoing")
+    return (
+      <button
+        title="Cancel request"
+        onClick={() => act("disconnect", p.id, null, "Request cancelled")}
+      >
+        <Clock3 />
+        Requested
+      </button>
+    );
+  return (
+    <button
+      className="primary"
+      onClick={() => act("request", p.id, null, "Request sent to " + p.name)}
+    >
+      <UserRoundPlus />
+      Connect
+    </button>
+  );
+}
+export function Save({ p, ctx }) {
+  const saved = ctx.d.saved.includes(p.id);
+  return (
+    <button
+      className={"icon save " + (saved ? "on" : "")}
+      aria-pressed={saved}
+      aria-label={(saved ? "Unsave " : "Save ") + p.name}
+      onClick={() =>
+        ctx.act(
+          "save",
+          p.id,
+          !saved,
+          saved ? "Removed from saved" : "Profile saved",
+        )
+      }
+    >
+      <Bookmark fill={saved ? "currentColor" : "none"} />
+    </button>
+  );
+}
+export function Identity({ p, me }) {
+  return (
+    <div className="identity">
+      <Avatar person={p} size={80} />
+      <div>
+        <h3>
+          {p.name} <Verified />
+        </h3>
+        <p className="sub">
+          {p.branch} <b>·</b> {p.year}
+        </p>
+        {me && <Match p={p} me={me} />}
+      </div>
+    </div>
+  );
+}
+export function Hostel({ p }) {
+  return (
+    <div className="hostel">
+      <Building2 size={17} />
+      {p.block}
+      <i />
+      {p.room}
+      <i />
+      {answer(p, 9)}
+    </div>
+  );
+}
+export function Card({ p, ctx, listing }) {
+  const { d, open, comparing, chosen, toggle } = ctx;
+  return (
+    <article className={"card " + (chosen.includes(p.id) ? "chosen" : "")}>
+      <div className="top">
+        <Identity p={p} me={d.me} />
+        {comparing ? (
+          <input
+            type="checkbox"
+            aria-label={"Compare " + p.name}
+            checked={chosen.includes(p.id)}
+            onChange={() => toggle(p.id)}
+          />
+        ) : (
+          <Save p={p} ctx={ctx} />
+        )}
+      </div>
+      <Hostel p={p} />
+      {listing ? <p className="listing">{p.listing}</p> : <Tags p={p} />}
+      <div className="actions">
+        <button onClick={() => open("Profile", p)}>View profile</button>
+        <Connect p={p} ctx={ctx} />
+      </div>
+    </article>
+  );
+}

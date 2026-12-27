@@ -1,2 +1,66 @@
 # BunkBuddy
-Smart hostel roommate matching platform for MIT Manipal
+
+Smart hostel roommate matching platform for MIT Manipal. Built with React, Vite, Supabase Auth and PostgreSQL. The live edition is designed for a small, approved campus pilot. It has no affiliation with the hostel office and does not make allotments.
+
+## Try the demo
+
+[Download the standalone demo](https://github.com/sxmarthhh/BunkBuddy/raw/refs/heads/main/demo/BunkBuddy.html) and open it in a desktop browser. No installation or account is required. All 16 identities, including the viewer, are fictional. Changes stay in browser storage when available. Use sample information only. The demo sends no messages to real people.
+
+1. Open Aarav’s profile and check the ten bars. A 97.5 score displays as 98%.
+2. Under **Edit preferences**, change the sleep schedule to Early bird and tick Required. The shortlist changes after saving.
+3. Use the bookmark button on two profiles. Open **Saved**, choose **Compare profiles**, tick two or three checkboxes and select **Compare**.
+4. In **Connections**, accept a request and open the Connected tab. Click **Message** to try the chat. A new outgoing request stays pending until a recipient accepts. The demo has no automatic replies.
+5. **Group matches** suggests potential trios and groups of four. **Hostels** shows vacancy posts. From a group or comparison, create an editable roommate agreement and download it as text.
+6. Open the avatar menu for dark mode, the admin dashboard or **Privacy & account → Reset demo**. Use **Exit demo** to see the landing page.
+
+## Run the source
+
+Use Node.js 24 with npm from the folder containing package.json.
+
+```sh
+npm ci
+npm run dev
+```
+
+Without environment variables, the site opens directly in demo mode. The web build and the one-file offline build are separate.
+
+| Command | Result |
+| --- | --- |
+| npm test | Checks scoring, groups and SQL access rules in local PostgreSQL via PGlite |
+| npm run build | Generates dist for hosting |
+| npm run preview | Serves dist locally |
+| npm run offline | Bundles HTML, generated artwork, fonts, styling and JS into offline/index.html with no backend |
+
+## How data moves
+
+```mermaid
+flowchart TD
+ A[React client] --> B{Mode}
+ B -->|Demo| C[Local fictional data]
+ B -->|Campus| D[Supabase Auth]
+ D --> E[Authenticated buddy function]
+ E --> F{Approved email}
+ F -->|No| G[Access screen]
+ F -->|Yes| H[Private PostgreSQL tables]
+ H --> I[Per-user change signal]
+ I -->|Refresh| A
+```
+
+The anonymous demo uses a local action handler. The live client calls one PostgreSQL function. PostgreSQL checks the signed-in identity, approved email, profile visibility, blocks, sender and recipient before performing the requested action. A per-user revision row prompts a refresh after requests, chat and connection changes. The client also checks the revision every minute while the tab is visible and refreshes on returning to the tab.
+
+| Path | Responsibility |
+| --- | --- |
+| src/matching.js | Normalized scores, hard requirements and group ranking |
+| src/main.jsx, src/api.js | Session, access, navigation, data updates and realtime |
+| src/demo.js | Fictional profiles and local actions |
+| src/discover.jsx, src/ui.jsx | Search, cards, swipe, comparison and match explanations |
+| src/forms.jsx, src/social.jsx | Profiles, agreements, vacancies, messaging, moderation |
+| supabase/setup.sql | Tables, constraints, authorization and transactions |
+| docs/LAUNCH.md | Deployment, cost controls and launch checklist |
+| docs/INTERVIEW.md | Algorithm, trade-offs and résumé wording |
+
+## Scope and data
+
+All hostel labels are student-entered preferences. Block numbers 1–24 are example choices, not an official inventory. Campus is fixed to MIT Manipal. The student moderator should confirm applicable blocks, room sizes and eligibility before inviting anyone. Lifestyle compatibility does not establish room eligibility. The blue badge represents approved access in campus mode and sample data in the demo.
+
+Demo portraits and the room illustration are original AI-generated assets. Fonts and icons are bundled locally. See THIRD_PARTY.txt for notices. No paid AI service is called at runtime.

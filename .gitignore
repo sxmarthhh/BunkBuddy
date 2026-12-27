@@ -1,0 +1,10 @@
+node_modules
+dist
+offline
+generated_images
+.env*
+!.env.example
+.vercel
+__pycache__
+.codex/
+*.zip

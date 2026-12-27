@@ -1,0 +1,10 @@
+.git
+node_modules
+generated_images
+.codex
+offline
+dist
+tests
+.env*
+docs
+*.zip
