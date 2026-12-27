@@ -604,11 +604,6 @@ main.container {
   font-weight: 750;
   overflow-wrap: anywhere;
 }
-.verified {
-  vertical-align: -2px;
-  margin-left: 1px;
-  stroke-width: 2.4;
-}
 .sub {
   font-size: 14px;
   margin: 3px 0 7px;

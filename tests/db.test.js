@@ -9,7 +9,8 @@ const setup = readFileSync(
   "utf8",
 );
 const patch = readFileSync("supabase/privacy.sql", "utf8");
-const [alice, bob, cara] = [1, 2, 3].map(
+const gmail = readFileSync("supabase/gmail.sql", "utf8");
+const [alice, bob, cara, dev] = [1, 2, 3, 4].map(
   (n) => "00000000-0000-4000-8000-00000000000" + n,
 );
 const fixture = (name, gender) => ({
@@ -26,7 +27,12 @@ const pa = fixture("Alice", "Woman"),
   pc = fixture("Cara", "Woman");
 function hidden(data, name, uid) {
   const value = JSON.stringify(data);
-  for (const s of [name, uid, name.toLowerCase() + "@example.org"])
+  for (const s of [
+    name,
+    uid,
+    name.toLowerCase() + "@example.org",
+    name.toLowerCase() + "@gmail.com",
+  ])
     assert.ok(!value.includes(s), "Unexpected identity in response: " + s);
 }
 test("Anonymous discovery and bilateral consent on PostgreSQL", async (t) => {
@@ -37,8 +43,9 @@ test("Anonymous discovery and bilateral consent on PostgreSQL", async (t) => {
  create role authenticated;
  create schema auth;
  create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,banned_until timestamptz);
+ create table auth.identities(user_id uuid references auth.users on delete cascade,provider text,identity_data jsonb);
  create function auth.uid() returns uuid language sql stable as $$select current_setting('test.uid',true)::uuid$$;
- insert into auth.users values ('${alice}','alice@example.org',now(),null),('${bob}','bob@example.org',now(),null),('${cara}','cara@example.org',now(),null);`);
+ insert into auth.users values ('${alice}','alice@example.org',now(),null),('${bob}','bob@example.org',now(),null),('${cara}','cara@gmail.com',now(),null);`);
   await db.exec(setup);
   await db.exec(
     "insert into buddy_private.members values ('alice@example.org',true),('bob@example.org',false)",
@@ -203,17 +210,139 @@ test("Anonymous discovery and bilateral consent on PostgreSQL", async (t) => {
       await call(bob, "seen");
       assert.ok((await call(bob)).seen > 0);
       await assert.rejects(
-        call(bob, "approve", null, "cara@example.org"),
+        call(bob, "approve", null, "cara@gmail.com"),
         /Moderator/,
       );
-      await call(alice, "approve", null, "cara@example.org");
+      await call(alice, "approve", null, "cara@gmail.com");
       await call(cara, "profile", null, pc);
       const third = await call(cara);
       hidden(third, "Bob", bob);
       hidden(third, "Alice", alice);
       assert.deepEqual(third.chats, {});
-      await call(alice, "revoke", null, "cara@example.org");
+      await call(alice, "revoke", null, "cara@gmail.com");
       assert.equal((await call(cara)).allowed, false);
+    },
+  );
+  await t.test(
+    "Gmail upgrade preserves aliases, chats, moderator and existing revocations",
+    async () => {
+      await db.exec(`reset role;
+      insert into auth.users values ('${dev}','dev@gmail.com',now(),null);
+      insert into auth.identities values
+       ('${cara}','google','{"email":"cara@gmail.com","email_verified":true}'),
+       ('${dev}','google','{"email":"Dev@gmail.com","email_verified":true}');`);
+      const status = (await db.exec(gmail)).at(-1).rows[0];
+      assert.equal(status.gmail_ready, true);
+      assert.equal(+status.admins, 1);
+      assert.equal(+status.suspensions, 1);
+      assert.equal(+status.verified_gmail_accounts, 2);
+      await db.exec("set role authenticated");
+      assert.equal((await call(alice)).admin, true);
+      assert.equal((await call(bob)).chats[a][0].text, "Hello");
+      assert.equal((await call(alice)).links[b], "connected");
+      assert.deepEqual(await call(cara), { allowed: false, suspended: true });
+      await assert.rejects(
+        db.query("select * from buddy_private.suspensions"),
+        /permission denied/,
+      );
+      await db.exec("reset role; set role anon");
+      await assert.rejects(
+        db.query("select public.buddy_v2()"),
+        /permission denied/,
+      );
+      await db.exec("reset role; set role authenticated");
+    },
+  );
+  async function asOwner(sql) {
+    await db.exec("reset role;" + sql + ";set role authenticated");
+  }
+  await t.test(
+    "Reject unverified, mismatched, non-Gmail, non-Google and banned identities",
+    async () => {
+      for (const [address, provider, identity, verified, confirmed, ban] of [
+        ["dev@gmail.com", "google", "dev@gmail.com", false, "now()", "null"],
+        ["dev@gmail.com", "google", "other@gmail.com", true, "now()", "null"],
+        [
+          "dev@gmail.com.example",
+          "google",
+          "dev@gmail.com.example",
+          true,
+          "now()",
+          "null",
+        ],
+        ["dev@company.org", "google", "dev@company.org", true, "now()", "null"],
+        ["dev@gmail.com", "email", "dev@gmail.com", true, "now()", "null"],
+        ["dev@gmail.com", "google", "dev@gmail.com", true, "null", "null"],
+        [
+          "dev@gmail.com",
+          "google",
+          "dev@gmail.com",
+          true,
+          "now()",
+          "now()+interval '1 day'",
+        ],
+      ]) {
+        await asOwner(`update auth.users set email='${address}',email_confirmed_at=${confirmed},banned_until=${ban} where id='${dev}';
+      update auth.identities set provider='${provider}',identity_data='{"email":"${identity}","email_verified":${verified}}' where user_id='${dev}'`);
+        assert.equal((await call(dev)).allowed, false);
+        await assert.rejects(call(dev, "profile", null, pc), /unavailable/);
+      }
+      await asOwner(
+        `update auth.users set banned_until=null where id='${dev}'`,
+      );
+    },
+  );
+  await t.test(
+    "Fresh Gmail signup needs no member record and gets anonymous access only",
+    async () => {
+      assert.deepEqual(await call(dev), { allowed: true, me: null });
+      await call(dev, "profile", null, { ...pc, name: "Dev" });
+      await asOwner(gmail);
+      const data = await call(dev);
+      assert.equal(data.admin, false);
+      assert.equal(data.people.length, 2);
+      hidden(data, "Alice", alice);
+      hidden(data, "Bob", bob);
+      assert.deepEqual(data.suspendedProfiles, []);
+      assert.deepEqual(data.chats, {});
+      await assert.rejects(call(dev, "suspend", b), /Moderator/);
+      await assert.rejects(
+        call(dev, "restore", null, "cara@gmail.com"),
+        /Moderator/,
+      );
+      await assert.rejects(call(dev, "message", b, "Hey"), /accepted/);
+      await call(dev, "request", b);
+      const incoming = await call(bob);
+      const id = Object.keys(incoming.links).find(
+        (k) => incoming.links[k] === "incoming",
+      );
+      hidden(incoming, "Dev", dev);
+      await call(bob, "accept", id);
+      await call(dev, "message", b, "Test");
+      assert.equal((await call(bob)).chats[id][0].text, "Test");
+      await call(bob, "disconnect", id);
+      hidden(await call(bob), "Dev", dev);
+      await call(bob, "report", id, "review");
+      const report = (await call(alice)).reports[0];
+      assert.equal(report.id, id);
+      await call(alice, "suspend", report.id);
+      assert.equal((await call(dev)).suspended, true);
+      await assert.rejects(call(dev, "profile", null, pc), /unavailable/);
+      assert.equal((await call(bob)).people.length, 1);
+      assert.ok((await call(alice)).suspendedProfiles.includes(id));
+      await call(alice, "restore", id);
+      assert.equal((await call(dev)).allowed, true);
+      await call(alice, "suspend", null, " Dev@Gmail.com ");
+      await assert.rejects(
+        call(alice, "suspend", null, "alice@example.org"),
+        /Cannot suspend/,
+      );
+      await call(dev, "delete");
+      await asOwner(`insert into auth.users values ('${dev}','dev@gmail.com',now(),null);
+      insert into auth.identities values ('${dev}','google','{"email":"dev@gmail.com","email_verified":true}')`);
+      assert.equal((await call(dev)).suspended, true);
+      await call(alice, "restore", null, "dev@gmail.com");
+      assert.deepEqual(await call(dev), { allowed: true, me: null });
     },
   );
   await t.test(

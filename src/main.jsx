@@ -63,8 +63,7 @@ const pages = {
   Hostels: Building2,
 };
 function Access({ enter, session, error, refresh, leave }) {
-  const [create, signup] = useState(false),
-    [msg, status] = useState(""),
+  const [msg, status] = useState(""),
     [busy, setBusy] = useState(false);
   async function login(e) {
     e.preventDefault();
@@ -76,14 +75,8 @@ function Access({ enter, session, error, refresh, leave }) {
         email: form.get("email").trim(),
         password: form.get("password"),
       };
-      const { error } = create
-        ? await db.auth.signUp({
-            ...credentials,
-            options: { emailRedirectTo: location.origin },
-          })
-        : await db.auth.signInWithPassword(credentials);
+      const { error } = await db.auth.signInWithPassword(credentials);
       if (error) throw error;
-      if (create) status("Check your email for a confirmation link.");
     } catch (ex) {
       status(ex.message);
     } finally {
@@ -138,7 +131,7 @@ function Access({ enter, session, error, refresh, leave }) {
             ))}
           </section>
           <section className="panel stack">
-            <h2>Student access</h2>
+            <h2>Join BunkBuddy</h2>
             {!db ? (
               <>
                 <p>
@@ -153,7 +146,7 @@ function Access({ enter, session, error, refresh, leave }) {
               <>
                 <p>
                   {error ||
-                    "Access is limited to approved MIT Manipal students. Ask the campus moderator to verify your affiliation and approve your sign-in email."}
+                    "We couldn’t open this account. Sign out and choose a personal @gmail.com address with Google."}
                 </p>
                 <small>{session.user.email}</small>
                 <button onClick={refresh}>Check access</button>
@@ -175,13 +168,18 @@ function Access({ enter, session, error, refresh, leave }) {
             ) : (
               <>
                 <p>
-                  Use the email approved by your MIT Manipal student moderator.
+                  Anyone with a Gmail account can join. BunkBuddy doesn’t verify
+                  MIT Manipal enrollment.
                 </p>
                 <button
+                  className="primary"
                   onClick={async () => {
                     const { error } = await db.auth.signInWithOAuth({
                       provider: "google",
-                      options: { redirectTo: location.origin },
+                      options: {
+                        redirectTo: location.origin,
+                        queryParams: { prompt: "select_account" },
+                      },
                     });
                     if (error) status(error.message);
                   }}
@@ -206,23 +204,10 @@ function Access({ enter, session, error, refresh, leave }) {
                         name="password"
                         required
                         minLength="8"
-                        autoComplete={
-                          create ? "new-password" : "current-password"
-                        }
+                        autoComplete="current-password"
                       />
                     </label>
-                    <button disabled={busy} className="primary">
-                      {create ? "Sign up" : "Sign in"}
-                    </button>
-                    <button
-                      type="button"
-                      className="plain"
-                      onClick={() => signup(!create)}
-                    >
-                      {create
-                        ? "I already have an account"
-                        : "Create an account"}
-                    </button>
+                    <button disabled={busy}>Sign in</button>
                   </form>
                 )}
                 <p role="status">{msg || error}</p>
@@ -277,7 +262,10 @@ function App() {
     if (title === "Roommate agreement")
       show({ title, ids: (p || []).map((person) => person.id) });
     else
-      show({ title, p: p?.id && title !== "Revoke access" ? { id: p.id } : p });
+      show({
+        title,
+        p: p?.id && title !== "Suspend account" ? { id: p.id } : p,
+      });
   };
   const find = (id) => d.people.find((p) => p.id === id);
   function reset() {
@@ -332,6 +320,7 @@ function App() {
   useEffect(() => {
     if (!db || demo) return;
     const { data } = db.auth.onAuthStateChange((event, s) => {
+      if (s?.user.id !== currentId.current) fail("");
       sessionSet(s);
       if (s && currentId.current !== s.user.id) {
         seq.current++;
@@ -357,7 +346,11 @@ function App() {
       if (n === seq.current) {
         if (!data.allowed) reset();
         update(data.allowed ? data : null);
-        fail("");
+        fail(
+          data.suspended
+            ? "This account has been suspended. Contact the BunkBuddy moderator if you think this is a mistake."
+            : "",
+        );
       }
     } catch (e) {
       if (n === seq.current) {
@@ -521,7 +514,7 @@ function App() {
   );
   const title = modal?.title;
   const p =
-    modal?.p?.id && title !== "Revoke access" ? find(modal.p.id) : modal?.p;
+    modal?.p?.id && title !== "Suspend account" ? find(modal.p.id) : modal?.p;
   function content() {
     if (modal.p && !p) return <p>Profile unavailable.</p>;
     switch (title) {

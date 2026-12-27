@@ -1,10 +1,14 @@
 # BunkBuddy
 
-Smart hostel roommate matching platform for MIT Manipal. Built with React, Vite, Supabase Auth and PostgreSQL. The live edition is designed for a small, approved campus pilot. It has no affiliation with the hostel office and does not make allotments.
+Smart hostel roommate matching platform for MIT Manipal. Built with React, Vite, Supabase Auth and PostgreSQL. Anyone with a Google-verified @gmail.com address can create a profile. Campus enrollment is self-reported. It has no affiliation with the hostel office and does not make allotments.
 
 [Open the public demo](https://bunk-buddy-xi.vercel.app/?demo)
 
-## What other students can see
+## Gmail registration
+
+Choose **Continue with Google** and select a personal Gmail account. New users go straight to profile creation. Moderators can suspend and restore accounts. Existing members keep their access. For deployments with the privacy upgrade already applied, run [gmail.sql](supabase/gmail.sql) once. See the [launch notes](docs/LAUNCH.md).
+
+## What other users can see
 
 | Stage | Visible information |
 | --- | --- |
@@ -51,14 +55,14 @@ flowchart TD
  B -->|Demo| C[Local fictional data]
  B -->|Campus| D[Supabase Auth]
  D --> E[Authenticated buddy_v2 function]
- E --> F{Approved email}
+ E --> F{Eligible account without suspension}
  F -->|No| G[Access screen]
  F -->|Yes| H[Private PostgreSQL tables]
  H --> I[Per-user change signal]
  I -->|Refresh| A
 ```
 
-The anonymous demo uses a local action handler. The live client calls one PostgreSQL function. PostgreSQL checks the signed-in identity, approved email, profile visibility, blocks, sender and recipient before performing the requested action. A per-user revision row prompts a refresh after requests, chat and connection changes. The client also checks the revision every minute while the tab is visible and refreshes on returning to the tab.
+The anonymous demo uses a local action handler. The live client calls one PostgreSQL function. PostgreSQL checks the signed-in identity, Gmail eligibility or previous membership, suspension status, profile visibility, blocks, sender and recipient before performing the requested action. A per-user revision row prompts a refresh after requests, chat and connection changes. The client also checks the revision every minute while the tab is visible and refreshes on returning to the tab.
 
 | Path | Responsibility |
 | --- | --- |
@@ -69,12 +73,13 @@ The anonymous demo uses a local action handler. The live client calls one Postgr
 | src/forms.jsx, src/social.jsx | Profiles, agreements, vacancies, messaging, moderation |
 | supabase/setup.sql | Fresh install with privacy controls included |
 | supabase/privacy.sql | Upgrade for existing original installations |
+| supabase/gmail.sql | Apply after setup or the privacy upgrade for automatic Gmail onboarding and moderation |
 | src/privacy.js, src/Mascot.jsx | Alias generation, card projection and avatar artwork |
 | docs/LAUNCH.md | Deployment, cost controls and launch checklist |
 | docs/INTERVIEW.md | Algorithm, trade-offs and résumé wording |
 
 ## Scope and data
 
-All hostel labels are student-entered preferences. Block numbers 1–24 are example choices, not an official inventory. Campus is fixed to MIT Manipal. The student moderator should confirm applicable blocks, room sizes and eligibility before inviting anyone. Lifestyle compatibility does not establish room eligibility. The blue badge represents approved access in campus mode and sample data in the demo.
+All hostel labels are student-entered preferences. Block numbers 1–24 are example choices, not an official inventory. Campus is fixed to MIT Manipal. The student moderator should confirm applicable blocks, room sizes and eligibility before inviting anyone. Lifestyle compatibility does not establish room eligibility. No account badge implies student verification.
 
 Demo portraits and the room illustration are original AI-generated assets. Fonts and icons are bundled locally. See THIRD_PARTY.txt for notices. No paid AI service is called at runtime.

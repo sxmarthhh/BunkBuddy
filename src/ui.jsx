@@ -5,7 +5,6 @@ import {
   Check,
   Bookmark,
   Sparkles,
-  BadgeCheck,
   LockKeyhole,
   Moon,
   Sunrise,
@@ -144,17 +143,6 @@ export function Empty({ title, children }) {
     </div>
   );
 }
-export function Verified() {
-  return (
-    <BadgeCheck
-      size={18}
-      fill="#2385e5"
-      stroke="white"
-      aria-label="Campus member"
-      className="verified"
-    />
-  );
-}
 export function Match({ p, me }) {
   return (
     <span className="match">
@@ -268,14 +256,12 @@ export function Identity({ p, me }) {
       <div>
         <h3>
           {p.name}{" "}
-          {p.masked ? (
+          {p.masked && (
             <LockKeyhole
               className="hiddenIcon"
               size={16}
               aria-label="Identity hidden"
             />
-          ) : (
-            <Verified />
           )}
         </h3>
         <p className="sub">

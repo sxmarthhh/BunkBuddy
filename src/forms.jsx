@@ -71,9 +71,10 @@ export function Editor({ ctx, mode }) {
       {edit && (
         <>
           <p className="note">
-            Students see your alias, gender, year, preferred block, room type
-            and habits. Your name, photo, bio and vacancy notes appear only
-            after you both connect. Avoid details that could identify you,
+            Anyone with Gmail can join, including people outside MIT Manipal.
+            Your visible card shows your alias, gender, year, preferred block,
+            room type and habits. Your name, photo, bio and vacancy notes appear
+            only after you both connect. Avoid details that could identify you,
             especially in small groups.
           </p>
           <div className="line">

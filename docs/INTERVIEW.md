@@ -5,7 +5,7 @@
 **BunkBuddy | React, JavaScript, PostgreSQL, Supabase, Vite**
 
 - Built an AI-assisted hostel roommate matching project for MIT Manipal with ten weighted lifestyle factors, reciprocal deal breakers and side-by-side comparisons.
-- Implemented a PostgreSQL access model for campus approvals, connection requests, messaging and blocking. Tested authorization locally using PGlite.
+- Implemented a PostgreSQL access model for automatic Gmail access, suspensions, connection requests, messaging and blocking. Tested authorization locally using PGlite.
 - Added group recommendations for three or four students and a self-contained offline demo with fictional profiles.
 
 Keep statements you can demonstrate and explain. Identify the parts you designed, your use of AI for implementation and how you verified the result. Add a public URL, usage metrics or claims of live deployment only after verifying them.
@@ -30,7 +30,7 @@ For example, two students agree on everything except visitors. One chooses no gu
 
 **Why can’t a sender accept their own request?** The database uses the authenticated user ID and updates a pending row only if the caller is its recipient. A unique unordered-pair index prevents duplicate relationships. Messages require an accepted pair. A lock serializes simultaneous operations on that pair.
 
-**How is the demo different?** Demo data lives in browser storage and will not sync between devices. The live build uses a database function and private per-user update signals. OAuth, SMTP and actual cross-device delivery still require testing in a configured hosted project.
+**How is the demo different?** Demo data lives in browser storage and will not sync between devices. The live build uses a database function and private per-user update signals. OAuth and actual cross-device delivery still require testing in a configured hosted project.
 
 **How would you scale it?** Start with cohort and eligibility filters in SQL, page the results, load photos and chats lazily and use a per-thread cursor for older messages. Monitor response size and error rate before broadening the pilot.
 

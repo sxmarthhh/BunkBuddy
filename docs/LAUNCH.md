@@ -6,31 +6,35 @@ Use a personal GitHub repository and a Vercel Hobby project. The source root con
 
 ## Upgrading an existing BunkBuddy database
 
-If you ran the original setup, run **only** [supabase/privacy.sql](../supabase/privacy.sql) in the same Supabase SQL Editor before activating sign-in. It preserves moderator settings and existing student relationships. It adds separate public handles, enforces masked responses in buddy_v2 and revokes access to the original buddy endpoint. Confirm privacy_ready and old_api_locked are both true and the admins count matches your moderator list. The new client has no fallback to the old API. Old open tabs should be reloaded. The migration cannot revoke data someone already saw.
+If the privacy upgrade is already active (buddy_v2), run only [supabase/gmail.sql](../supabase/gmail.sql) as the project owner in a new SQL Editor tab. If the original buddy API is still active, first run [supabase/privacy.sql](../supabase/privacy.sql) and confirm privacy_ready and old_api_locked. Never rerun setup.sql on an existing database. Do not reapply privacy.sql after gmail.sql.
+
+Before opening access, tell existing members that anyone with Gmail can now see visible anonymous cards, including users outside MIT. Members can hide their cards in **My profile**. Names and profile photos remain limited to accepted connections.
+
+The Gmail migration preserves existing memberships, moderator roles, profile handles and conversations. It turns old profiles with no remaining membership into suspended accounts. Old revocations without a profile have no record to import. Check the final row for gmail_ready, the count of matching Google identities, moderators and suspensions. Reload old tabs. Test with a fresh Gmail account that has never been approved.
 
 ## Student pilot
 
 Keep the deployment personal and non-commercial. Use only a Supabase Free project and Vercel Hobby. Stop if a provider requires a paid plan, payment method, paid add-on or plan change. Review [Vercel Hobby](https://vercel.com/docs/plans/hobby) and [Supabase plans](https://supabase.com/pricing) before launch. Free plans have usage limits and availability can change.
 
-1. Create a fresh dedicated Supabase Free project. In the SQL editor run supabase/setup.sql once as the project owner. Do not apply it to a database hosting another app. Deleting an account deletes its Auth identity for the entire project.
+1. Create a fresh dedicated Supabase Free project. In the SQL editor run supabase/setup.sql once as the project owner, followed by supabase/gmail.sql. Do not apply it to a database hosting another app. Deleting an account deletes its Auth identity for the entire project.
 2. Add the first moderator using their exact verified sign-in address. Replace the example below first. Keep the private schema outside exposed API schemas.
 
 ```sql
 insert into buddy_private.members(email, moderator)
-values (lower('moderator@example.org'), true);
+values (lower('your-moderator@gmail.com'), true);
 ```
 
 3. Use [Google sign-in for Supabase](https://supabase.com/docs/guides/auth/social-sign-in/auth-google). Create a web OAuth client with the exact callback URL shown by the Google provider in Supabase. Configure its client ID and secret inside Supabase only. Set the Auth Site URL to the Vercel production origin and allow its exact sign-in redirect. Keep anonymous sign-in disabled.
 4. In Vercel set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY from the Supabase project. These variables are bundled into the client. Never put a service role key, database password or OAuth secret there. The supplied response headers allow standard supabase.co project origins.
-5. Keep email confirmations enabled. Leave VITE_EMAIL_AUTH false and turn off password sign-ups until a suitable zero-cost SMTP sender is available. [Default sender restrictions](https://supabase.com/docs/guides/auth/auth-smtp) limit delivery to project team members. Test confirmation on an external address before enabling password sign-in and setting VITE_EMAIL_AUTH to true. The app includes signup and password login. Password recovery UI is outside this pilot.
+5. Allow new signups in Supabase Auth, keep email verification enabled and use an external Google OAuth audience. Keep VITE_EMAIL_AUTH false for Google-only login. If you have existing password users, this flag can expose the legacy sign-in form. It does not grant app membership.
 6. Redeploy after changing build variables. The normal URL shows the landing page. Append ?demo for a recruiter link. Confirm that public.buddy_signal belongs to supabase_realtime under Publications. The script adds it if that publication exists. Keep the private tables out of the publication.
-7. The moderator signs in and creates a profile. Under **Admin dashboard**, manually approve the exact Google or confirmed email of each student after independently checking current MIT Manipal affiliation. Communicate the verification process to invitees. Sign-in alone never grants access. Revocation removes app access and hides the profile. A student can delete their own account. Removing the last moderator requires bootstrapping another one through SQL.
+7. A verified Google identity matching the confirmed @gmail.com address enables onboarding. The old members table supplies moderator roles and legacy access only. From **Admin dashboard**, suspend a reported alias or use an exact sign-in email. Restore access by alias or email. Suspensions hide profiles and prevent app access. Deleting an account leaves a suspended email on file until a moderator restores it. Account bans cannot prevent someone from registering with a different Google account.
 
 ## Before collecting real information
 
 - Confirm block eligibility with the hostel office. Adapt the block options and corresponding SQL validation if necessary. Do not imply official approval.
-- Establish a moderator contact, privacy notice, retention policy, abuse response process and consent flow appropriate for the actual student cohort. Decide how to handle underage students before any launch to them. Start with a small verified adult pilot. Do not request identity document uploads, phone numbers or room numbers.
-- Run a two-browser test with two approved accounts and one unapproved account. Test Google redirect, email confirmation, denial of access, simultaneous requests, realtime delivery, blocked accounts, revocation and deletion. Before accepting, check both accounts for aliases in discovery, saved cards, notifications, vacancy posts and requests. Verify that the buddy_v2 read response omits names, photos, bios, free-text listings and account identifiers for other students until acceptance. Check that disconnect hides identities again and that the blocked person can no longer send messages. Confirm backups and recovery arrangements independently.
+- Establish a moderator contact, privacy notice, retention policy, abuse response process and consent flow appropriate for the actual student cohort. Decide how to handle underage students before any launch to them. Gmail access alone establishes neither age nor campus affiliation. Do not request identity document uploads, phone numbers or room numbers.
+- Run a two-browser test with two personal Gmail accounts and one non-Gmail Google account. Test automatic signup, denial for the new non-Gmail account, simultaneous requests, realtime delivery, blocking, suspension, restoration and deletion. Before accepting, check both accounts for aliases in discovery, saved cards, notifications, vacancy posts and requests. Verify that the buddy_v2 read response omits names, photos, bios, free-text listings and account identifiers for other students until acceptance. Check that disconnect hides identities again and that the blocked person can no longer send messages. Confirm backups and recovery arrangements independently.
 - A hidden profile is still visible to established connections. Displayed answers include lifestyle information. Accepted chats are stored in PostgreSQL. The interface loads the latest 100 messages per connection and 30 events. Disconnecting or blocking removes shared chat history. The current report stores a reason and involved profile IDs. It does not capture chat transcripts.
 - The client receives the visible cohort, connected profiles with compressed photos and recent chats in one response. It suits a small pilot. Check bandwidth and database usage often. Add pagination, private object storage, incremental chat retrieval and server-side abuse throttling before campus-wide rollout. Free limits are a reason to pause expansion, never to auto-upgrade.
 
@@ -38,4 +42,4 @@ values (lower('moderator@example.org'), true);
 
 Run npm test and npm run offline. With Python Playwright and Chromium installed, run python tests/browser.py. Set CHROME if using a custom Chromium binary. The browser suite checks desktop and phone flows, downloads and layout widths. Local tests simulate Supabase Auth tables in PGlite and do not use live credentials.
 
-For the network mock, build with VITE_SUPABASE_URL set to https://bb-test.supabase.co, VITE_SUPABASE_PUBLISHABLE_KEY set to sb_publishable_test and VITE_EMAIL_AUTH set to true. Serve dist at http://127.0.0.1:8193 and run python tests/live_mock.py. It intercepts requests locally using Playwright. Rebuild without test variables before deployment.
+For the network mock, build with VITE_SUPABASE_URL set to https://bb-test.supabase.co, VITE_SUPABASE_PUBLISHABLE_KEY set to sb_publishable_test. Serve dist at http://127.0.0.1:8193 and run python tests/live_mock.py. It intercepts requests locally using Playwright. Rebuild without test variables before deployment.

@@ -220,48 +220,71 @@ export function Messages({ ctx, selected, pick }) {
   );
 }
 export function Admin({ ctx }) {
-  const { d, act, demo, find } = ctx;
+  const { d, act, demo, open } = ctx;
   const [email, set] = useState("");
+  const suspended = d.suspendedProfiles || [];
   return (
     <>
       <p className="note">
         {demo
           ? "Demo admin · Reports stay on this device."
-          : "Only approve students whose MIT Manipal affiliation you have independently checked."}
+          : "Gmail users can join automatically. Suspend a reported account by its alias or use the exact sign-in email below."}
       </p>
       {!demo && (
-        <form
-          className="stack"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (await act("approve", null, email.trim(), "Email approved"))
-              set("");
-          }}
-        >
-          <label className="field">
-            Verified student email
-            <input
-              required
-              type="email"
-              placeholder="Email used for sign-in"
-              value={email}
-              onChange={(e) => set(e.target.value)}
-            />
-          </label>
-          <button className="primary">Approve access</button>
-          <button
-            className="danger"
-            type="button"
-            disabled={!email.trim()}
-            onClick={() => ctx.open("Revoke access", { email: email.trim() })}
+        <>
+          <form
+            className="stack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              open("Suspend account", { email: email.trim() });
+            }}
           >
-            Revoke this email
-          </button>
-          <p className="hint">
-            For privacy, emails are never listed alongside student profiles. Use
-            the exact email to manage access.
-          </p>
-        </form>
+            <label className="field">
+              Sign-in email
+              <input
+                required
+                type="email"
+                autoComplete="off"
+                placeholder="Email used for sign-in"
+                value={email}
+                onChange={(e) => set(e.target.value)}
+              />
+            </label>
+            <div className="line wrap">
+              <button className="danger" disabled={!email.trim()}>
+                Suspend account
+              </button>
+              <button
+                type="button"
+                disabled={!email.trim()}
+                onClick={async () => {
+                  if (
+                    await act(
+                      "restore",
+                      null,
+                      email.trim(),
+                      "Suspension lifted",
+                    )
+                  )
+                    set("");
+                }}
+              >
+                Restore access
+              </button>
+            </div>
+          </form>
+          <h3>Suspended profiles · {suspended.length}</h3>
+          {suspended.map((id) => (
+            <div className="line between" key={id}>
+              <span>{aliasFor(id)}</span>
+              <button
+                onClick={() => act("restore", id, null, "Suspension lifted")}
+              >
+                Restore access
+              </button>
+            </div>
+          ))}
+        </>
       )}
       <h3>Open reports · {d.reports.length}</h3>
       {d.reports.map((r) => (
@@ -274,14 +297,17 @@ export function Admin({ ctx }) {
             >
               Resolve
             </button>
-            {!demo && (
+            {!demo && !suspended.includes(r.id) && (
               <button
                 className="danger"
                 onClick={() =>
-                  ctx.open("Revoke access", { id: r.id, name: aliasFor(r.id) })
+                  ctx.open("Suspend account", {
+                    id: r.id,
+                    name: aliasFor(r.id),
+                  })
                 }
               >
-                Revoke access
+                Suspend account
               </button>
             )}
           </div>
@@ -347,8 +373,9 @@ export function AccountModal({ ctx, title, p }) {
             </div>
           </div>
           <p className="hint">
-            Disconnecting hides profiles again, but can’t erase what someone has
-            already seen or saved.
+            BunkBuddy doesn’t verify student status. Disconnecting hides
+            profiles again, but can’t erase what someone has already seen or
+            saved.
           </p>
           <div className="actions">
             <button onClick={close}>Cancel</button>
@@ -394,7 +421,7 @@ export function AccountModal({ ctx, title, p }) {
           <p className="note">
             {demo
               ? "Fictional profiles. Changes are saved in this browser. Avoid entering personal information in the demo."
-              : "Approved students see an alias, your chosen gender, year, room preferences and habits. Your branch is optional before connecting. Only accepted connections see your full profile. Your Google email is used for sign-in and moderator approval. It isn’t included in roommate profiles."}
+              : "Anyone with Gmail can join. When visible, your card shows an alias, gender, year, room preferences, vacancy status and habits. Sharing your branch is optional. Only accepted connections see your full profile. Your sign-in email stays off profiles. A suspension can retain your email even after account deletion."}
           </p>
           <button onClick={() => open("My profile")}>
             Edit profile & visibility
@@ -486,18 +513,18 @@ export function AccountModal({ ctx, title, p }) {
           </button>
         </>
       );
-    case "Revoke access":
+    case "Suspend account":
       return (
         <>
           <p>
-            Remove {p.email || p.name} from the approved list and hide their
-            profile?
+            Suspend {p.email || p.name}? Their profile will be hidden and they
+            won’t be able to use BunkBuddy until you restore access.
           </p>
           <button
             className="danger"
-            onClick={() => run("revoke", p.id, p.email, "Access revoked")}
+            onClick={() => run("suspend", p.id, p.email, "Account suspended")}
           >
-            Revoke
+            Suspend
           </button>
         </>
       );

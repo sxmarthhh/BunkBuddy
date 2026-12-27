@@ -1,45 +1,88 @@
-"""Mock the network boundary for the production login flow. No Supabase credentials."""
-import json
+"""Mock Google OAuth and Supabase at the network boundary. No real credentials."""
 import os
+from urllib.parse import parse_qs, urlparse
 from playwright.sync_api import sync_playwright
-from datetime import datetime
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv('CHROME'))
     page = browser.new_page()
-    page.set_default_timeout(4000)
-    errors=[]
-    page.on('pageerror', lambda e:errors.append(e))
-    state = dict(allowed=True, me=None,people=[],saved=[],links={},events=[],chats={},blocked=[],admin=False,reports=[])
+    page.set_default_timeout(6000)
+    errors = []
+    page.on('pageerror', lambda e: errors.append(e))
+    origin = 'http://127.0.0.1:8193'
+    user = dict(id='user-one', email='first@gmail.com')
+    state = dict(allowed=True, me=None, people=[], saved=[], links={}, events=[], chats={},
+                 blocked=[], admin=False, reports=[], suspendedProfiles=[])
+    actions = []
+
     def backend(route):
-        req=route.request
-        if req.method=='OPTIONS':
-            body={}
-        elif '/auth/v1/token' in req.url:
-            body=dict(user=dict(id='user-one',email='a@example.org'),access_token='fake', refresh_token='fake',expires_in=3600,token_type='bearer')
+        req = route.request
+        if req.method == 'OPTIONS':
+            body = {}
+        elif '/auth/v1/authorize' in req.url:
+            options = parse_qs(urlparse(req.url).query)
+            assert options['provider'] == ['google']
+            assert options['redirect_to'] == [origin]
+            callback = origin + '/#access_token=fake&refresh_token=fake&expires_in=3600&token_type=bearer'
+            route.fulfill(status=302, headers={'Location': callback})
+            return
+        elif '/auth/v1/user' in req.url:
+            body = user
         elif '/rest/v1/rpc/buddy_v2' in req.url:
-            data=req.post_data_json
-            if data['action']=='profile':
-                state['me']=dict(data['payload'],id='user-one')
-            body=state if data['action']=='read' else True
+            data = req.post_data_json
+            actions.append(data['action'])
+            if data['action'] == 'profile':
+                state['me'] = dict(data['payload'], id=user['id'])
+            elif data['action'] == 'suspend':
+                assert data['payload'] == 'other@gmail.com'
+                state['suspendedProfiles'] = ['abcd1234']
+            elif data['action'] == 'restore':
+                assert data['target'] == 'abcd1234'
+                state['suspendedProfiles'] = []
+            body = state if data['action'] == 'read' else True
         else:
-            body={}
-        route.fulfill(json=body,headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'GET, POST, OPTIONS'})
-    page.route('https://bb-test.supabase.co/**',backend)
-    page.route_web_socket('wss://bb-test.supabase.co/**',lambda ws:None)
-    page.goto('http://127.0.0.1:8193')
-    page.get_by_label('Email',exact=True).fill('a@example.org')
-    page.get_by_label('Password',exact=True).fill('MockPassword')
-    page.get_by_role('button',name='Sign in',exact=True).click()
+            body = {}
+        route.fulfill(json=body, headers={'Access-Control-Allow-Origin': '*',
+                      'Access-Control-Allow-Headers': '*','Access-Control-Allow-Methods': 'GET, POST, OPTIONS'})
+
+    def click(label):
+        page.get_by_role('button', name=label, exact=True).click()
+
+    page.route('https://bb-test.supabase.co/**', backend)
+    page.route_web_socket('wss://bb-test.supabase.co/**', lambda ws: None)
+    page.goto(origin)
+    page.get_by_text('Anyone with a Gmail account can join.', exact=False).wait_for()
+    click('Continue with Google')
     page.get_by_label('Full name').fill('First Student')
-    page.get_by_role('button',name='Create profile').click()
+    click('Create profile')
     page.get_by_text('No new matches yet').wait_for()
-    assert state['me']['name']=='First Student'
-    assert page.locator('article').count()==0
-    page.get_by_role('button',name='Account menu').click()
-    page.get_by_role('button',name='Sign out').click()
-    page.get_by_text('Student access').wait_for()
-    page.get_by_role('button',name='Explore demo').first.click()
+    assert state['me']['name'] == 'First Student'
+    assert page.locator('article').count() == 0
+    assert 'approve' not in actions
+    click('Account menu')
+    assert page.get_by_text('Admin dashboard').count() == 0
+    state.update(allowed=False, suspended=True)
+    page.reload()
+    page.get_by_text('This account has been suspended.', exact=False).wait_for()
+    state.update(allowed=True, suspended=False, admin=True)
+    click('Check access')
+    click('Account menu')
+    click('Admin dashboard')
+    page.get_by_label('Sign-in email').fill('other@gmail.com')
+    click('Suspend account')
+    click('Suspend')
+    page.get_by_text('Account suspended', exact=True).wait_for()
+    click('Account menu')
+    click('Admin dashboard')
+    page.get_by_text('Suspended profiles · 1').wait_for()
+    page.get_by_role('button', name='Restore access').last.click()
+    page.get_by_text('Suspended profiles · 0').wait_for()
+    click('Close')
+    click('Account menu')
+    click('Sign out')
+    page.get_by_text('Join BunkBuddy').wait_for()
+    page.get_by_role('button', name='Explore demo').first.click()
     page.get_by_text('Panda #4827').wait_for()
-    assert not errors,errors
-    print('Mocked live sign-in, onboarding, no-seed discovery, sign-out, and demo isolation passed.')
+    assert not errors, errors
+    print('Mock Google OAuth, signup, suspension, restore, sign-out and demo isolation passed.')
     browser.close()
