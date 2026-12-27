@@ -73,12 +73,30 @@ language sql stable set search_path='' as $$
  ((b.owner_id=viewer and b.other_id=p.id) or (b.owner_id=p.id and b.other_id=viewer)))
 $$;
 
-create function buddy_private.valid_profile(doc jsonb) returns boolean
+-- Never use the Auth user ID as a public profile handle.
+alter table buddy_private.profiles add column if not exists buddy_id uuid not null default gen_random_uuid();
+create unique index if not exists buddy_handle on buddy_private.profiles(buddy_id);
+alter table buddy_private.members enable row level security;
+alter table buddy_private.profiles enable row level security;
+alter table buddy_private.links enable row level security;
+alter table buddy_private.notes enable row level security;
+alter table buddy_private.marks enable row level security;
+alter table buddy_private.reports enable row level security;
+alter table buddy_private.events enable row level security;
+
+-- The original client API returned full profiles. Retire its permissions even for old clients.
+do $$ begin
+ if to_regprocedure('public.buddy(text,uuid,jsonb)') is not null then
+  revoke all on function public.buddy(text,uuid,jsonb) from public, anon, authenticated;
+ end if;
+end $$;
+
+create or replace function buddy_private.valid_profile(doc jsonb) returns boolean
 language plpgsql immutable set search_path='' as $$
 declare k text; limits integer[]:=array[2,2,1,2,2,4,2,2,2,1]; i integer;
 begin
  if doc is null or jsonb_typeof(doc)<>'object' or octet_length(doc::text)>95000
- or doc-array['name','branch','gender','year','block','room','bio','listing','photo','prefs','hard','visible','id']::text[]<>'{}' then return false; end if;
+ or doc-array['name','branch','gender','year','block','room','bio','listing','photo','prefs','hard','visible','id','shareBranch']::text[]<>'{}' then return false; end if;
  foreach k in array array['name','branch','gender','year','block','room','bio','listing','photo'] loop
   if jsonb_typeof(doc->k) is distinct from 'string' then return false; end if;
  end loop;
@@ -89,6 +107,7 @@ begin
  or doc->>'year' not in ('1st year','2nd year','3rd year','4th year','5th year','Postgrad')
  or doc->>'block'!~'^Block ([1-9]|1[0-9]|2[0-4])$'
  or doc->>'room' not in ('Double sharing','Triple sharing','Four sharing')
+ or (doc ? 'shareBranch' and jsonb_typeof(doc->'shareBranch') is distinct from 'boolean')
  or jsonb_typeof(doc->'visible') is distinct from 'boolean'
  or jsonb_typeof(doc->'prefs') is distinct from 'array'
  or jsonb_typeof(doc->'hard') is distinct from 'array'
@@ -101,7 +120,22 @@ begin
  return not exists(select from jsonb_array_elements(doc->'hard') h where h::text !~ '^[0-9]$');
 end $$;
 
-create function public.buddy(action text default 'read',target uuid default null,payload jsonb default null)
+-- Only typed preferences and constrained categories can appear before acceptance.
+-- Explicit allowlists keep future profile fields private by default.
+create or replace function buddy_private.card(doc jsonb, connected boolean)
+returns jsonb language sql immutable set search_path='' as $$
+ select jsonb_build_object(
+  'year',doc->'year','gender',doc->'gender','block',doc->'block','room',doc->'room',
+  'prefs',doc->'prefs','hard',doc->'hard','vacancy',length(btrim(doc->>'listing'))>0
+ ) || case when connected is true then jsonb_build_object(
+    'name',doc->'name','photo',doc->'photo','bio',doc->'bio',
+    'branch',doc->'branch','listing',doc->'listing'
+ ) when doc->'shareBranch'='true'::jsonb and doc->>'branch' in
+ ('CSE','IT','ECE','EEE','CCE','Mech','Civil','Biotech','Chemical','Aero','Data Science','AI & ML')
+ then jsonb_build_object('branch',doc->'branch','shareBranch',true) else '{}'::jsonb end
+$$;
+
+create or replace function public.buddy_v2(action text default 'read',target uuid default null,payload jsonb default null)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare
  me uuid:=auth.uid(); admin_ok boolean; my_profile jsonb; other_profile jsonb; pair_id uuid; rel text;
@@ -110,7 +144,15 @@ declare
 begin
  if me is null then raise exception 'Sign in first'; end if;
  select a.moderator,a.email into admin_ok,address from buddy_private.approved a where a.id=me;
+ -- Incoming targets are public handles, except for the opaque report key on resolve.
+ if target is not null and action <> 'resolve' then
+  select p.id into target from buddy_private.profiles p where p.buddy_id=target;
+  if target is null then raise exception 'Profile unavailable';end if;
+ end if;
  if action='delete' then
+  update public.buddy_signal set revision=revision+1 where id in (
+   select case when sender=me then recipient else sender end from buddy_private.links where me in(sender,recipient)
+  );
   delete from buddy_private.members where email=address;
   delete from auth.users where id=me;
   return 'true';
@@ -124,6 +166,9 @@ begin
   if not buddy_private.valid_profile(payload) then raise exception 'Check your profile fields and photo size';end if;
   insert into buddy_private.profiles(id,info) values(me,payload-'id') on conflict(id) do update set info=excluded.info;
   insert into public.buddy_signal(id) values(me) on conflict do nothing;
+  update public.buddy_signal set revision=revision+1 where id in (
+   select case when sender=me then recipient else sender end from buddy_private.links where me in(sender,recipient)
+  );
   if not (payload->>'visible')::boolean then
    delete from buddy_private.links where not accepted and me in(sender,recipient);
   end if;
@@ -134,23 +179,24 @@ begin
   raise exception 'Create your profile first';
  end if;
  if action='read' then
-  with people as materialized (select * from buddy_private.visible_to(me))
+  with people as materialized (
+    select v.id,pr.buddy_id,v.relation,v.pair,buddy_private.card(v.info,v.relation='connected') card
+    from buddy_private.visible_to(me) v join buddy_private.profiles pr on pr.id=v.id
+  )
   select jsonb_build_object(
    'allowed',true,'admin',admin_ok,'me',my_profile||jsonb_build_object('id',me),
    'seen',(select seen from buddy_private.profiles where id=me),
-   'people',coalesce((select jsonb_agg(info||jsonb_build_object('id',id)) from people),'[]'),
-   'saved',coalesce((select jsonb_agg(other_id) from buddy_private.marks join people on people.id=other_id where owner_id=me and kind='save'),'[]'),
-   'blocked',coalesce((select jsonb_agg(other_id) from buddy_private.marks where owner_id=me and kind='block'),'[]'),
-   'blockNames',coalesce((select jsonb_object_agg(other_id,p.info->>'name') from buddy_private.marks m join buddy_private.profiles p on p.id=m.other_id where owner_id=me and kind='block'),'{}'),
-   'links',coalesce((select jsonb_object_agg(id,relation) from people where relation is not null),'{}'),
-   'events',coalesce((select jsonb_agg(jsonb_build_object('id',e.other_id,'text',e.note,'at',e.stamp) order by e.id desc) from
-     (select ev.* from buddy_private.events ev join people on people.id=ev.other_id where owner_id=me order by ev.id desc limit 30) e),'[]'),
-   'chats',coalesce((select jsonb_object_agg(p.id,(
+   'people',coalesce((select jsonb_agg(card||jsonb_build_object('id',buddy_id)) from people),'[]'),
+   'saved',coalesce((select jsonb_agg(people.buddy_id) from buddy_private.marks join people on people.id=other_id where owner_id=me and kind='save'),'[]'),
+   'blocked',coalesce((select jsonb_agg(p.buddy_id) from buddy_private.marks m join buddy_private.profiles p on p.id=m.other_id where owner_id=me and kind='block'),'[]'),
+   'links',coalesce((select jsonb_object_agg(buddy_id,relation) from people where relation is not null),'{}'),
+   'events',coalesce((select jsonb_agg(jsonb_build_object('id',e.buddy_id,'text',e.note,'at',e.stamp) order by e.id desc) from
+     (select ev.*,people.buddy_id from buddy_private.events ev join people on people.id=ev.other_id where owner_id=me order by ev.id desc limit 30) e),'[]'),
+   'chats',coalesce((select jsonb_object_agg(p.buddy_id,(
     select coalesce(jsonb_agg(jsonb_build_object('text',n.body,'mine',n.author=me,'at',n.sent) order by n.id),'[]')
     from (select * from buddy_private.notes where pair=p.pair order by id desc limit 100) n
    )) from people p where p.relation='connected'),'{}'),
-   'reports',case when admin_ok then coalesce((select jsonb_agg(jsonb_build_object('key',r.id,'id',r.subject,'name',p.info->>'name','reason',r.reason)) from buddy_private.reports r join buddy_private.profiles p on p.id=r.subject),'[]') else '[]' end,
-   'members',case when admin_ok then coalesce((select jsonb_agg(jsonb_build_object('email',m.email,'id',a.id)) from buddy_private.members m left join buddy_private.approved a on a.email=m.email where not m.moderator),'[]') else '[]' end
+   'reports',case when admin_ok then coalesce((select jsonb_agg(jsonb_build_object('key',r.id,'id',p.buddy_id,'reason',r.reason)) from buddy_private.reports r join buddy_private.profiles p on p.id=r.subject),'[]') else '[]' end
   ) into result;
   return result;
  end if;
@@ -162,8 +208,14 @@ begin
    if val is null or length(val)>254 or val !~ '^[^ @]+@[^ @]+[.][^ @]+$' then raise exception 'Enter the full verified email';end if;
    insert into buddy_private.members(email) values(lower(btrim(val))) on conflict do nothing;
   elsif action='revoke' then
+   if val is not null then
+    select a.id into target from buddy_private.approved a where a.email=val;
+   end if;
    delete from buddy_private.members m where not m.moderator and m.email=coalesce(val,(select a.email from buddy_private.approved a where a.id=target));
-   update public.buddy_signal set revision=revision+1 where id=target;
+   if not found then raise exception 'Cannot revoke this account';end if;
+   update public.buddy_signal set revision=revision+1 where id=target or id in (
+     select case when sender=target then recipient else sender end from buddy_private.links where target in(sender,recipient)
+   );
   else delete from buddy_private.reports where id=target;end if;
  elsif action='unblock' then
   delete from buddy_private.marks where owner_id=me and other_id=target and kind='block';
@@ -207,13 +259,19 @@ begin
    else raise exception 'Unknown action';
   end case;
   if action in ('message','request','accept','disconnect','block') then
-   update public.buddy_signal set revision=revision+1 where id=target;
+   update public.buddy_signal set revision=revision+1 where id=target or (id=me and action in ('disconnect','block','accept'));
   end if;
  end if;
  return 'true';
 end $$;
 revoke all on all tables in schema buddy_private from public,anon,authenticated;
 revoke all on all functions in schema buddy_private from public,anon,authenticated;
-revoke all on function public.buddy(text,uuid,jsonb) from public,anon;
-grant execute on function public.buddy(text,uuid,jsonb) to authenticated;
+revoke all on function public.buddy_v2(text,uuid,jsonb) from public,anon;
+grant execute on function public.buddy_v2(text,uuid,jsonb) to authenticated;
+notify pgrst, 'reload schema';
 commit;
+
+select
+ has_function_privilege('authenticated','public.buddy_v2(text,uuid,jsonb)','execute') as privacy_ready,
+ not coalesce(has_function_privilege('authenticated',to_regprocedure('public.buddy(text,uuid,jsonb)'),'execute'),false) as old_api_locked,
+ (select count(*) from buddy_private.members where moderator) as admins;

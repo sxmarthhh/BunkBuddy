@@ -16,7 +16,7 @@ with sync_playwright() as pw:
             body={}
         elif '/auth/v1/token' in req.url:
             body=dict(user=dict(id='user-one',email='a@example.org'),access_token='fake', refresh_token='fake',expires_in=3600,token_type='bearer')
-        elif '/rest/v1/rpc/buddy' in req.url:
+        elif '/rest/v1/rpc/buddy_v2' in req.url:
             data=req.post_data_json
             if data['action']=='profile':
                 state['me']=dict(data['payload'],id='user-one')
@@ -39,7 +39,7 @@ with sync_playwright() as pw:
     page.get_by_role('button',name='Sign out').click()
     page.get_by_text('Student access').wait_for()
     page.get_by_role('button',name='Explore demo').first.click()
-    page.get_by_text('Aarav Sharma').wait_for()
+    page.get_by_text('Panda #4827').wait_for()
     assert not errors,errors
     print('Mocked live sign-in, onboarding, no-seed discovery, sign-out, and demo isolation passed.')
     browser.close()

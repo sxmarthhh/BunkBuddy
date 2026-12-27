@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import { db, rpc, emailEnabled } from "./api";
 import { eligible } from "./matching";
-import { demoAction, startDemo } from "./demo";
+import { demoAction, startDemo, restoreDemo } from "./demo";
 import { Logo, Avatar, Modal } from "./ui";
 import { Editor, Agreement, Filters } from "./forms";
 import { Discover, Profile, Group, Compare, Hero } from "./discover";
@@ -47,6 +47,14 @@ const save = (key, value) => {
   }
 };
 const key = "bunkbuddy.v1";
+function loadDemo() {
+  const saved = read(key, null);
+  if (!saved) return startDemo();
+  // Upgrade older fictional snapshots so saved searches and pending requests use masks.
+  const next = restoreDemo(saved);
+  save(key, next);
+  return next;
+}
 const pages = {
   Discover: Compass,
   Saved: Bookmark,
@@ -116,8 +124,8 @@ function Access({ enter, session, error, refresh, leave }) {
               ],
               [
                 LockKeyhole,
-                "Chat by mutual choice",
-                "Only an accepted request opens a conversation.",
+                "Connect by mutual choice",
+                "Only an accepted request reveals names and photos and unlocks chat.",
               ],
             ].map(([Icon, t, body]) => (
               <div className="line feature" key={t}>
@@ -239,9 +247,7 @@ function App() {
   const [demo, setDemo] = useState(!db || location.search === "?demo"),
     [session, sessionSet] = useState(null),
     [d, update] = useState(() =>
-      !db || location.search === "?demo"
-        ? read(key, null) || startDemo()
-        : null,
+      !db || location.search === "?demo" ? loadDemo() : null,
     );
   const [loading, load] = useState(!!db && !demo),
     [error, fail] = useState(""),
@@ -254,6 +260,7 @@ function App() {
   const [chosen, choose] = useState([]),
     [comparing, compare] = useState(false),
     [notice, say] = useState("");
+  const currentId = useRef(null);
   const timer = useRef(),
     seq = useRef(0),
     busy = useRef(false),
@@ -266,7 +273,11 @@ function App() {
   const close = () => show(null);
   const open = (title, p) => {
     drop(false);
-    show({ title, p });
+    // Hold references, never snapshots of other students' personal data.
+    if (title === "Roommate agreement")
+      show({ title, ids: (p || []).map((person) => person.id) });
+    else
+      show({ title, p: p?.id && title !== "Revoke access" ? { id: p.id } : p });
   };
   const find = (id) => d.people.find((p) => p.id === id);
   function reset() {
@@ -322,6 +333,13 @@ function App() {
     if (!db || demo) return;
     const { data } = db.auth.onAuthStateChange((event, s) => {
       sessionSet(s);
+      if (s && currentId.current !== s.user.id) {
+        seq.current++;
+        update(null);
+        reset();
+        load(true);
+      }
+      currentId.current = s?.user.id;
       if (!s) {
         seq.current++;
         update(null);
@@ -332,16 +350,19 @@ function App() {
     return () => data.subscription.unsubscribe();
   }, [demo]);
   async function refresh() {
-    if (!session || demo) return;
+    if (!session || demo || currentId.current !== session.user.id) return;
     const n = ++seq.current;
     try {
       const data = await rpc();
       if (n === seq.current) {
+        if (!data.allowed) reset();
         update(data.allowed ? data : null);
         fail("");
       }
     } catch (e) {
       if (n === seq.current) {
+        update(null);
+        reset();
         fail(e.message);
         toast("Could not sync. Check your connection.");
       }
@@ -350,7 +371,7 @@ function App() {
     }
   }
   useEffect(() => {
-    if (!session || demo) return;
+    if (!session || demo || currentId.current !== session.user.id) return;
     refresh();
     // Check the small per-user revision as a fallback if realtime is interrupted.
     let revision = null;
@@ -406,7 +427,8 @@ function App() {
         await rpc(type, id, value);
         await refresh();
       }
-      if (type === "block") choose(chosen.filter((item) => item !== id));
+      if (type === "block" || type === "disconnect")
+        choose(chosen.filter((item) => item !== id));
       if (msg) toast(msg);
       return true;
     } catch (e) {
@@ -441,7 +463,7 @@ function App() {
   function enter() {
     seq.current++;
     reset();
-    update(read(key, null) || startDemo());
+    update(loadDemo());
     setDemo(true);
     load(false);
   }
@@ -511,8 +533,20 @@ function App() {
         return <Compare ctx={ctx} />;
       case "Group matches":
         return <Group ctx={ctx} />;
-      case "Roommate agreement":
-        return <Agreement me={d.me} people={p || []} />;
+      case "Roommate agreement": {
+        const group = modal.ids
+          .map(find)
+          .filter((person) => person && !d.blocked.includes(person.id));
+        return (
+          <Agreement
+            key={JSON.stringify(
+              group.map((person) => [person.id, person.masked]),
+            )}
+            me={d.me}
+            people={group}
+          />
+        );
+      }
       case "My hostel listing":
       case "Edit preferences":
       case "My profile":
@@ -656,7 +690,7 @@ function App() {
       {modal ? (
         <Modal
           key={title}
-          title={title}
+          title={title === "Profile" && p?.masked ? "Anonymous match" : title}
           close={close}
           wide={title === "Compare profiles"}
         >

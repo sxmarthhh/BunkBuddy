@@ -26,6 +26,8 @@ For example, two students agree on everything except visitors. One chooses no gu
 
 **Why compare every pair?** Two students may each fit the viewer and be incompatible with each other. For a trio, average all three pair scores. For four students, average six. Reject a team if any pair violates a required preference. Shortlisting 24 candidates limits four-person search to 2,024 teams. It can miss a stronger group outside the shortlist. The result is a suggestion, with room eligibility checked separately.
 
+**What does anonymous matching mean here?** Sign-in establishes who is using the app. Separately, the database decides what each viewer may see. A random public handle maps to an animal alias. Before acceptance, the response contains only allowed fields. Searching, saving, sending a request or reviewing a report does not unlock a name. After acceptance the two participants can see each other’s submitted profile, while a third student still sees an alias. Unusual traits may be recognizable, and a participant can remember previously shared information.
+
 **Why can’t a sender accept their own request?** The database uses the authenticated user ID and updates a pending row only if the caller is its recipient. A unique unordered-pair index prevents duplicate relationships. Messages require an accepted pair. A lock serializes simultaneous operations on that pair.
 
 **How is the demo different?** Demo data lives in browser storage and will not sync between devices. The live build uses a database function and private per-user update signals. OAuth, SMTP and actual cross-device delivery still require testing in a configured hosted project.

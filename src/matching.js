@@ -29,6 +29,7 @@ export const blocks = Array.from({ length: 24 }, (_, i) => "Block " + (i + 1));
 export const defaultProfile = {
   name: "",
   branch: "CSE",
+  shareBranch: false,
   year: years[1],
   gender: genders[3],
   block: "Block 14",

@@ -1,4 +1,5 @@
-import { defaultProfile, years, rooms } from "./matching";
+import { defaultProfile, years, rooms } from "./matching.js";
+import { privacyView } from "./privacy.js";
 const seeds = [
   [
     "Aarav Sharma",
@@ -121,7 +122,7 @@ const seeds = [
     "Looking for a roommate who enjoys coding and cricket.",
   ],
 ];
-export function startDemo() {
+function fictionalPeople() {
   const people = seeds.map(([name, branch, year, block, answers, bio], i) => ({
     ...defaultProfile,
     name,
@@ -142,7 +143,14 @@ export function startDemo() {
         7: "We need one more person to share a triple.",
       }[i] || "",
   }));
-  return {
+  return people;
+}
+export function restoreDemo(data) {
+  // Regenerate fictional identities only for accepted connections on each change.
+  return privacyView({ ...data, people: fictionalPeople() });
+}
+export function startDemo() {
+  return restoreDemo({
     me: {
       ...defaultProfile,
       id: "me",
@@ -151,7 +159,6 @@ export function startDemo() {
       portrait: 15,
       bio: "CSE student at MIT Manipal. I like coding, cricket and a tidy space.",
     },
-    people,
     saved: ["d5"],
     links: { d12: "incoming", d13: "incoming", d14: "connected" },
     blocked: [],
@@ -179,7 +186,7 @@ export function startDemo() {
         at: Date.now() - 100000,
       },
     ],
-  };
+  });
 }
 export function demoAction(d, type, id, value) {
   const next = structuredClone(d);
@@ -234,5 +241,5 @@ export function demoAction(d, type, id, value) {
   }
   if (["disconnect", "block"].includes(type))
     next.events = next.events.filter((e) => e.id !== id);
-  return next;
+  return restoreDemo(next);
 }

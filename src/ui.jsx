@@ -1,3 +1,4 @@
+import Mascot from "./Mascot";
 import React, { useRef, useEffect } from "react";
 import {
   X,
@@ -5,6 +6,7 @@ import {
   Bookmark,
   Sparkles,
   BadgeCheck,
+  LockKeyhole,
   Moon,
   Sunrise,
   Leaf,
@@ -44,6 +46,7 @@ export function Logo() {
   );
 }
 export function Avatar({ person: p, size = 42 }) {
+  if (p.masked) return <Mascot alias={p.alias} size={size} />;
   const i = p.portrait;
   return (
     <span
@@ -216,10 +219,7 @@ export function Connect({ p, ctx }) {
     );
   if (status === "incoming")
     return (
-      <button
-        className="primary"
-        onClick={() => act("accept", p.id, null, "Connection accepted")}
-      >
+      <button className="primary" onClick={() => ctx.open("Accept request", p)}>
         <Check />
         Accept
       </button>
@@ -235,10 +235,7 @@ export function Connect({ p, ctx }) {
       </button>
     );
   return (
-    <button
-      className="primary"
-      onClick={() => act("request", p.id, null, "Request sent to " + p.name)}
-    >
+    <button className="primary" onClick={() => ctx.open("Send request", p)}>
       <UserRoundPlus />
       Connect
     </button>
@@ -270,10 +267,26 @@ export function Identity({ p, me }) {
       <Avatar person={p} size={80} />
       <div>
         <h3>
-          {p.name} <Verified />
+          {p.name}{" "}
+          {p.masked ? (
+            <LockKeyhole
+              className="hiddenIcon"
+              size={16}
+              aria-label="Identity hidden"
+            />
+          ) : (
+            <Verified />
+          )}
         </h3>
         <p className="sub">
-          {p.branch} <b>·</b> {p.year}
+          {p.gender === "Undisclosed" ? "Gender private" : p.gender} <b>·</b>{" "}
+          {p.year}
+          {p.branch && (
+            <>
+              {" "}
+              <b>·</b> {p.branch}
+            </>
+          )}
         </p>
         {me && <Match p={p} me={me} />}
       </div>
@@ -310,9 +323,17 @@ export function Card({ p, ctx, listing }) {
         )}
       </div>
       <Hostel p={p} />
-      {listing ? <p className="listing">{p.listing}</p> : <Tags p={p} />}
+      {listing ? (
+        <p className="listing">
+          {p.masked ? "Bunk available · Details after you connect" : p.listing}
+        </p>
+      ) : (
+        <Tags p={p} />
+      )}
       <div className="actions">
-        <button onClick={() => open("Profile", p)}>View profile</button>
+        <button onClick={() => open("Profile", p)}>
+          {p.masked ? "View match" : "View profile"}
+        </button>
         <Connect p={p} ctx={ctx} />
       </div>
     </article>

@@ -4,6 +4,10 @@
 
 Use a personal GitHub repository and a Vercel Hobby project. The source root contains index.html, package.json and vercel.json. Import the repository as a Vite project. The build command is npm run build and the output directory is dist. Leave the Supabase variables unset to publish only fictional data. No database, OAuth setup, email service or purchased domain is needed for this version. Use the assigned vercel.app URL.
 
+## Upgrading an existing BunkBuddy database
+
+If you ran the original setup, run **only** [supabase/privacy.sql](../supabase/privacy.sql) in the same Supabase SQL Editor before activating sign-in. It preserves moderator settings and existing student relationships. It adds separate public handles, enforces masked responses in buddy_v2 and revokes access to the original buddy endpoint. Confirm privacy_ready and old_api_locked are both true and the admins count matches your moderator list. The new client has no fallback to the old API. Old open tabs should be reloaded. The migration cannot revoke data someone already saw.
+
 ## Student pilot
 
 Keep the deployment personal and non-commercial. Use only a Supabase Free project and Vercel Hobby. Stop if a provider requires a paid plan, payment method, paid add-on or plan change. Review [Vercel Hobby](https://vercel.com/docs/plans/hobby) and [Supabase plans](https://supabase.com/pricing) before launch. Free plans have usage limits and availability can change.
@@ -26,9 +30,9 @@ values (lower('moderator@example.org'), true);
 
 - Confirm block eligibility with the hostel office. Adapt the block options and corresponding SQL validation if necessary. Do not imply official approval.
 - Establish a moderator contact, privacy notice, retention policy, abuse response process and consent flow appropriate for the actual student cohort. Decide how to handle underage students before any launch to them. Start with a small verified adult pilot. Do not request identity document uploads, phone numbers or room numbers.
-- Run a two-browser test with two approved accounts and one unapproved account. Test Google redirect, email confirmation, denial of access, simultaneous requests, realtime delivery, blocked accounts, revocation and deletion. Check that the blocked person can no longer send messages. Confirm backups and recovery arrangements independently.
+- Run a two-browser test with two approved accounts and one unapproved account. Test Google redirect, email confirmation, denial of access, simultaneous requests, realtime delivery, blocked accounts, revocation and deletion. Before accepting, check both accounts for aliases in discovery, saved cards, notifications, vacancy posts and requests. Verify that the buddy_v2 read response omits names, photos, bios, free-text listings and account identifiers for other students until acceptance. Check that disconnect hides identities again and that the blocked person can no longer send messages. Confirm backups and recovery arrangements independently.
 - A hidden profile is still visible to established connections. Displayed answers include lifestyle information. Accepted chats are stored in PostgreSQL. The interface loads the latest 100 messages per connection and 30 events. Disconnecting or blocking removes shared chat history. The current report stores a reason and involved profile IDs. It does not capture chat transcripts.
-- The initial design sends the visible cohort, compressed profile photos and recent chats in one response. It suits a small pilot. Check bandwidth and database usage often. Add pagination, private object storage, incremental chat retrieval and server-side abuse throttling before campus-wide rollout. Free limits are a reason to pause expansion, never to auto-upgrade.
+- The client receives the visible cohort, connected profiles with compressed photos and recent chats in one response. It suits a small pilot. Check bandwidth and database usage often. Add pagination, private object storage, incremental chat retrieval and server-side abuse throttling before campus-wide rollout. Free limits are a reason to pause expansion, never to auto-upgrade.
 
 ## Reproduce verification
 

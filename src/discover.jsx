@@ -1,6 +1,7 @@
 import React, { useState, useRef } from "react";
 import {
   SlidersHorizontal,
+  LockKeyhole,
   MapPin,
   ChevronDown,
   ArrowUpDown,
@@ -64,8 +65,8 @@ export function Hero({ open, landing = false, children }) {
         </h1>
         <p>
           {landing
-            ? "Meet MIT Manipal students who share your daily routine."
-            : "Hostel matches based on your lifestyle and preferences."}
+            ? "Match on routines first. Share profiles only by mutual choice."
+            : "Names and photos stay hidden until you both connect."}
         </p>
         {children || (
           <button className="primary" onClick={() => open("Edit preferences")}>
@@ -102,10 +103,10 @@ export function Discover({ ctx, page }) {
         (saved
           ? d.saved.includes(p.id)
           : listing
-            ? p.listing
+            ? p.vacancy
             : !d.links[p.id] || d.links[p.id] === "outgoing") &&
         (saved || eligible(d.me, p)) &&
-        [p.branch, p.name, p.block, p.year, p.bio]
+        [p.branch, p.name, p.alias, p.block, p.year, p.gender, p.bio]
           .join(" ")
           .toLowerCase()
           .includes(q.trim().toLowerCase()) &&
@@ -118,8 +119,8 @@ export function Discover({ ctx, page }) {
         ),
     )
     .sort((a, b) =>
-      sort === "Name A–Z"
-        ? a.name.localeCompare(b.name)
+      sort === "Alias A–Z"
+        ? a.alias.localeCompare(b.alias)
         : sort === "Hostel block"
           ? a.block.localeCompare(b.block, undefined, { numeric: true })
           : score(d.me, b) - score(d.me, a),
@@ -189,7 +190,7 @@ export function Discover({ ctx, page }) {
               value={sort}
               onChange={(e) => order(e.target.value)}
             >
-              {["Best match", "Name A–Z", "Hostel block"].map((x) => (
+              {["Best match", "Alias A–Z", "Hostel block"].map((x) => (
                 <option key={x}>{x}</option>
               ))}
             </select>
@@ -334,7 +335,24 @@ export function Profile({ ctx, p }) {
         <Save p={p} ctx={ctx} />
       </div>
       <Hostel p={p} />
-      <p className="bio">{p.bio}</p>
+      {p.masked ? (
+        <div className="privacyNote">
+          <LockKeyhole size={18} />
+          <div>
+            <strong>Identity hidden</strong>
+            <p>
+              You can see each other’s names, photos and bios only after the
+              request is accepted.
+              {p.vacancy ? " This student has an open bunk." : ""}
+            </p>
+          </div>
+        </div>
+      ) : (
+        <>
+          <p className="hint">Connected · Previously {p.alias}</p>
+          <p className="bio">{p.bio}</p>
+        </>
+      )}
       {p.listing && <p className="note">Vacancy · {p.listing}</p>}
       <div className="actions">
         <button onClick={() => toggle(p.id)}>
@@ -418,12 +436,20 @@ export function Compare({ ctx }) {
             </tr>
           </thead>
           <tbody>
-            {["Block", "Room", ...factors.map((f) => f[0])].map((t, i) => (
+            {[
+              "Gender",
+              "Year",
+              "Block",
+              "Room",
+              ...factors.map((f) => f[0]),
+            ].map((t, i) => (
               <tr key={t}>
                 <th>{t}</th>
                 {set.map((p) => (
                   <td key={p.id}>
-                    {i === 0 ? p.block : i === 1 ? p.room : answer(p, i - 2)}
+                    {i < 4
+                      ? [p.gender, p.year, p.block, p.room][i]
+                      : answer(p, i - 4)}
                   </td>
                 ))}
               </tr>

@@ -1,7 +1,10 @@
+import { aliasFor } from "./privacy.js";
 import React, { useState, useEffect, useRef } from "react";
 import { Avatar, Empty, Connect, Match } from "./ui";
 import {
   ChevronRight,
+  LockKeyhole,
+  ShieldCheck,
   Send,
   ChevronLeft,
   Users,
@@ -24,7 +27,9 @@ export function Connections({ ctx }) {
       <div className="pageHead">
         <div>
           <h1>Connections</h1>
-          <p>Accept a request to start chatting.</p>
+          <p>
+            Pending requests are anonymous. Accept to share profiles and chat.
+          </p>
         </div>
         <div className="line wrap">
           <button onClick={() => open("Roommate agreement", [])}>
@@ -56,7 +61,7 @@ export function Connections({ ctx }) {
               <span>
                 {p.name}
                 <small>
-                  {p.branch} · {p.block}
+                  {p.gender} · {p.year} · {p.block}
                 </small>
               </span>
             </button>
@@ -244,12 +249,24 @@ export function Admin({ ctx }) {
             />
           </label>
           <button className="primary">Approve access</button>
+          <button
+            className="danger"
+            type="button"
+            disabled={!email.trim()}
+            onClick={() => ctx.open("Revoke access", { email: email.trim() })}
+          >
+            Revoke this email
+          </button>
+          <p className="hint">
+            For privacy, emails are never listed alongside student profiles. Use
+            the exact email to manage access.
+          </p>
         </form>
       )}
       <h3>Open reports · {d.reports.length}</h3>
       {d.reports.map((r) => (
         <div className="panel stack" key={r.key}>
-          <strong>{r.name || find(r.id)?.name || r.id}</strong>
+          <strong>{aliasFor(r.id)}</strong>
           <p>{r.reason}</p>
           <div className="line">
             <button
@@ -261,7 +278,7 @@ export function Admin({ ctx }) {
               <button
                 className="danger"
                 onClick={() =>
-                  ctx.open("Revoke access", { id: r.id, name: r.name })
+                  ctx.open("Revoke access", { id: r.id, name: aliasFor(r.id) })
                 }
               >
                 Revoke access
@@ -270,19 +287,6 @@ export function Admin({ ctx }) {
           </div>
         </div>
       ))}
-      {!demo && (
-        <>
-          <h3>Approved students</h3>
-          {d.members?.map((m) => (
-            <div className="line between wrap" key={m.email}>
-              {m.email}
-              <button onClick={() => ctx.open("Revoke access", m)}>
-                Revoke
-              </button>
-            </div>
-          ))}
-        </>
-      )}
     </>
   );
 }
@@ -293,6 +297,68 @@ export function AccountModal({ ctx, title, p }) {
     if (await act(type, id, value, msg)) close();
   }
   switch (title) {
+    case "Send request":
+    case "Accept request": {
+      const accepting = title === "Accept request";
+      if (accepting ? d.links[p.id] !== "incoming" : d.links[p.id])
+        return (
+          <p>
+            This request has changed. Check Connections for its current status.
+          </p>
+        );
+      const confirm = async () => {
+        const result = await act(
+          accepting ? "accept" : "request",
+          p.id,
+          null,
+          accepting
+            ? "Connected · Profiles unlocked"
+            : "Request sent to " + p.name,
+        );
+        if (result) accepting ? open("Profile", p) : close();
+      };
+      return (
+        <>
+          <div className="line">
+            <Avatar person={p} size={58} />
+            <div>
+              <h3>{p.name}</h3>
+              <p>
+                {p.gender} · {p.year} · {p.block}
+              </p>
+            </div>
+          </div>
+          <div className="privacyNote">
+            {accepting ? <ShieldCheck size={21} /> : <LockKeyhole size={20} />}
+            <div>
+              <strong>
+                {accepting
+                  ? "Accepting reveals both profiles"
+                  : "Your request stays anonymous"}
+              </strong>
+              <p>
+                {accepting
+                  ? "You’ll both see"
+                  : "Only if they accept, you’ll both see"}{" "}
+                each other’s name, profile photo, branch, bio and vacancy notes.
+                You can then message each other. Your sign-in email stays
+                private.
+              </p>
+            </div>
+          </div>
+          <p className="hint">
+            Disconnecting hides profiles again, but can’t erase what someone has
+            already seen or saved.
+          </p>
+          <div className="actions">
+            <button onClick={close}>Cancel</button>
+            <button className="primary" onClick={confirm}>
+              {accepting ? "Accept & reveal" : "Send request"}
+            </button>
+          </div>
+        </>
+      );
+    }
     case "Notifications":
       return (
         <>
@@ -328,7 +394,7 @@ export function AccountModal({ ctx, title, p }) {
           <p className="note">
             {demo
               ? "Fictional profiles. Changes are saved in this browser. Avoid entering personal information in the demo."
-              : "Approved members can see your name, photo, bio, branch, year, gender, hostel preferences and lifestyle answers when you are visible. Private profiles remain visible to connections. Admins manage access using email."}
+              : "Approved students see an alias, your chosen gender, year, room preferences and habits. Your branch is optional before connecting. Only accepted connections see your full profile. Your Google email is used for sign-in and moderator approval. It isn’t included in roommate profiles."}
           </p>
           <button onClick={() => open("My profile")}>
             Edit profile & visibility
@@ -339,7 +405,7 @@ export function AccountModal({ ctx, title, p }) {
           ) : (
             d.blocked.map((id, i) => (
               <div key={id} className="line between">
-                {d.blockNames?.[id] || find(id)?.name || "Student " + (i + 1)}
+                {aliasFor(id)}
                 <button
                   onClick={() => act("unblock", id, null, "Student unblocked")}
                 >

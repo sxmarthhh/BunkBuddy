@@ -8,6 +8,7 @@ import {
   factors,
   defaultProfile,
 } from "./matching";
+import { programs } from "./privacy.js";
 import { Avatar, Select } from "./ui";
 export function Editor({ ctx, mode }) {
   const { d, act, close, toast, open } = ctx;
@@ -69,6 +70,12 @@ export function Editor({ ctx, mode }) {
     <form onSubmit={submit} className="stack">
       {edit && (
         <>
+          <p className="note">
+            Students see your alias, gender, year, preferred block, room type
+            and habits. Your name, photo, bio and vacancy notes appear only
+            after you both connect. Avoid details that could identify you,
+            especially in small groups.
+          </p>
           <div className="line">
             <Avatar person={p} size={70} />
             <label className="button">
@@ -103,7 +110,10 @@ export function Editor({ ctx, mode }) {
                   required
                   maxLength={n}
                   value={p[k]}
-                  onChange={(e) => update(k, e.target.value)}
+                  onChange={(e) => {
+                    update(k, e.target.value);
+                    if (k === "branch") update("shareBranch", false);
+                  }}
                 />
               </label>
             ))}
@@ -120,6 +130,16 @@ export function Editor({ ctx, mode }) {
               set={(v) => update("gender", v)}
             />
           </div>
+          {programs.includes(p.branch) && (
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={!!p.shareBranch}
+                onChange={(e) => update("shareBranch", e.target.checked)}
+              />
+              Show {p.branch} on my anonymous card
+            </label>
+          )}
           <label className="field">
             About me
             <textarea
@@ -135,7 +155,7 @@ export function Editor({ ctx, mode }) {
               checked={p.visible}
               onChange={(e) => update("visible", e.target.checked)}
             />
-            Show my profile and listing in Discover
+            Show my anonymous card and vacancy status in Discover
           </label>
           <p className="hint">
             When hidden, only accepted connections can see your profile. Keep
@@ -179,9 +199,10 @@ export function Editor({ ctx, mode }) {
             />
           </label>
           <p className="hint">
-            Clear the text and save to remove your listing. Hostel details
-            update across your profile. Listings are student posts and do not
-            reserve a room.
+            Others see only that a bunk is available until you connect. Clear
+            this text and save to remove the listing. Hostel details update
+            across your profile. Listings are student posts and do not reserve a
+            room.
           </p>
           {!p.visible && (
             <p>Your listing is hidden while your profile is private.</p>
@@ -260,13 +281,16 @@ export function Filters({ ctx }) {
         close();
       }}
     >
-      <p className="hint">Only MIT Manipal hostel profiles are shown.</p>
+      <p className="hint">
+        Only MIT Manipal hostel profiles are shown. Filtering by branch includes
+        students who shared it with you.
+      </p>
       <div className="fields">
         {[
           [
             "Branch",
             "branch",
-            [...new Set(d.people.map((p) => p.branch))].sort(),
+            [...new Set(d.people.map((p) => p.branch).filter(Boolean))].sort(),
           ],
           ["Year", "year", years],
           ["Gender", "gender", genders],

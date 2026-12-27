@@ -1585,3 +1585,44 @@ aside button small {
     width: 27px;
   }
 }
+.hiddenIcon {
+  color: var(--muted);
+  vertical-align: -1px;
+  stroke-width: 2.1;
+}
+.privacyNote {
+  background: var(--soft);
+  color: var(--deep);
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 14px;
+}
+.privacyNote svg {
+  margin-top: 2px;
+}
+.privacyNote p {
+  font-size: 14px;
+  margin-top: 4px;
+}
+.identity svg[viewBox="0 0 100 100"] {
+  flex-shrink: 0;
+}
+button.personRow svg[viewBox="0 0 100 100"] {
+  margin-left: 0;
+  width: 44px !important;
+  height: 44px !important;
+}
+@media (max-width: 1220px) {
+  .identity svg[viewBox="0 0 100 100"] {
+    width: 68px !important;
+    height: 68px !important;
+  }
+}
+@media (max-width: 385px) {
+  .identity svg[viewBox="0 0 100 100"] {
+    width: 55px !important;
+    height: 55px !important;
+  }
+}

@@ -4,126 +4,239 @@ import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 import { defaultProfile } from "../src/matching.js";
 
-test("PostgreSQL campus approval, consent, privacy and moderation", async (t) => {
+const setup = readFileSync(
+  process.env.BUDDY_V1 || "supabase/setup.sql",
+  "utf8",
+);
+const patch = readFileSync("supabase/privacy.sql", "utf8");
+const [alice, bob, cara] = [1, 2, 3].map(
+  (n) => "00000000-0000-4000-8000-00000000000" + n,
+);
+const fixture = (name, gender) => ({
+  ...defaultProfile,
+  name,
+  gender,
+  bio: name + " personal bio",
+  branch: "private-" + name,
+  listing: name + " phone number",
+  photo: "data:image/jpeg;base64,BBBB",
+});
+const pa = fixture("Alice", "Woman"),
+  pb = fixture("Bob", "Man"),
+  pc = fixture("Cara", "Woman");
+function hidden(data, name, uid) {
+  const value = JSON.stringify(data);
+  for (const s of [name, uid, name.toLowerCase() + "@example.org"])
+    assert.ok(!value.includes(s), "Unexpected identity in response: " + s);
+}
+test("Anonymous discovery and bilateral consent on PostgreSQL", async (t) => {
   const db = new PGlite();
   t.after(() => db.close());
-  const [a, b, c] = [1, 2, 3].map(
-    (n) => "00000000-0000-4000-8000-00000000000" + n,
-  );
   await db.exec(`
-create role anon;
-create role authenticated;
-create schema auth;
-create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,banned_until timestamptz);
-create function auth.uid() returns uuid language sql stable as $$select current_setting('test.uid',true)::uuid$$;
-insert into auth.users values ('${a}','a@example.org',now(),null),('${b}','b@example.org',now(),null),('${c}','c@example.org',now(),null);`);
-  await db.exec(readFileSync("supabase/setup.sql", "utf8"));
+ create role anon;
+ create role authenticated;
+ create schema auth;
+ create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,banned_until timestamptz);
+ create function auth.uid() returns uuid language sql stable as $$select current_setting('test.uid',true)::uuid$$;
+ insert into auth.users values ('${alice}','alice@example.org',now(),null),('${bob}','bob@example.org',now(),null),('${cara}','cara@example.org',now(),null);`);
+  await db.exec(setup);
   await db.exec(
-    "insert into buddy_private.members values ('a@example.org',true),('b@example.org',false);set role anon",
+    "insert into buddy_private.members values ('alice@example.org',true),('bob@example.org',false)",
   );
-  await assert.rejects(db.query("select public.buddy()"), /permission denied/);
-  await db.exec("reset role; set role authenticated");
-  async function call(uid, action = "read", target = null, payload = null) {
-    await db.query("select set_config('test.uid',$1,false)", [uid]);
-    return (
-      await db.query("select public.buddy($1,$2,$3) result", [
-        action,
-        target,
-        JSON.stringify(payload),
-      ])
-    ).rows[0].result;
-  }
-  const p = { ...defaultProfile, name: "A" };
+  if (!process.env.BUDDY_V1)
+    assert.ok(setup.endsWith(patch.slice(patch.indexOf("-- Never use"))));
   await t.test(
-    "unapproved and anonymous users cannot access profiles",
+    "Existing moderator survives upgrade, old API locked and RLS enabled",
     async () => {
-      assert.equal((await call(c)).allowed, false);
-      await assert.rejects(call(c, "profile", null, p), /approval/);
+      if (!process.env.BUDDY_V1)
+        await db.exec(
+          `create function public.buddy(text,uuid,jsonb) returns text language sql as $$select 'old'$$;grant execute on function public.buddy(text,uuid,jsonb) to authenticated;`,
+        );
+      const out = await db.exec(patch);
+      const status = out.at(-1).rows[0];
+      assert.equal(status.privacy_ready, true);
+      assert.equal(status.old_api_locked, true);
+      assert.equal(+status.admins, 1);
+      assert.equal(
+        +(
+          await db.query(
+            "select count(*) n from pg_tables where (schemaname='buddy_private' or tablename='buddy_signal') and rowsecurity",
+          )
+        ).rows[0].n,
+        8,
+      );
+      await db.exec("set role anon");
+      await assert.rejects(
+        db.query("select public.buddy_v2()"),
+        /permission denied/,
+      );
+      await db.exec("reset role;set role authenticated");
+      await assert.rejects(
+        db.query("select public.buddy('read',null,null)"),
+        /permission denied/,
+      );
       await assert.rejects(
         db.query("select * from buddy_private.profiles"),
         /permission denied/,
       );
     },
   );
+  async function call(uid, action = "read", target = null, payload = null) {
+    await db.query("select set_config('test.uid',$1,false)", [uid]);
+    return (
+      await db.query("select public.buddy_v2($1,$2,$3) result", [
+        action,
+        target,
+        JSON.stringify(payload),
+      ])
+    ).rows[0].result;
+  }
+  let a, b;
   await t.test(
-    "profile validation, actor identity and signal isolation",
+    "Only approved members can participate, signal rows are isolated",
     async () => {
+      assert.equal((await call(cara)).allowed, false);
+      await assert.rejects(call(cara, "profile", null, pc), /approval/);
       await assert.rejects(
-        call(a, "profile", null, { ...p, prefs: [0] }),
+        call(alice, "profile", null, { ...pa, prefs: [0] }),
         /profile fields/,
       );
       await assert.rejects(
-        call(a, "profile", null, { ...p, photo: "invalid" }),
+        call(alice, "profile", null, { ...pa, photo: "invalid" }),
         /profile fields/,
       );
-      await call(a, "profile", null, { ...p, id: b });
-      await call(b, "profile", null, { ...p, name: "B" });
-      assert.equal((await call(a)).me.id, a);
-      assert.equal((await call(a)).people.length, 1);
+      await call(alice, "profile", null, { ...pa, id: bob });
+      await call(bob, "profile", null, pb);
+      const data = await call(alice);
+      assert.equal(data.me.id, alice);
       assert.deepEqual(
         (await db.query("select id from public.buddy_signal")).rows,
-        [{ id: a }],
+        [{ id: alice }],
       );
+      b = data.people[0].id;
+      a = (await call(bob)).people[0].id;
+      assert.notEqual(a, alice);
+      assert.notEqual(b, bob);
+      await assert.rejects(call(alice, "request", bob), /unavailable/);
     },
   );
   await t.test(
-    "hard preferences and privacy enforced on requests",
+    "Before consent no name, free text, photo, email or auth ID crosses the API",
     async () => {
-      await call(b, "profile", null, { ...p, visible: false });
-      assert.equal((await call(a)).people.length, 0);
-      await assert.rejects(call(a, "request", b), /unavailable/);
-      await call(b, "profile", null, {
-        ...p,
-        prefs: [0, ...p.prefs.slice(1)],
+      const data = await call(alice);
+      hidden(data, "Bob", bob);
+      assert.deepEqual(Object.keys(data.people[0]).sort(), [
+        "block",
+        "gender",
+        "hard",
+        "id",
+        "prefs",
+        "room",
+        "vacancy",
+        "year",
+      ]);
+      assert.equal(data.people[0].gender, "Man");
+      assert.equal(data.people[0].vacancy, true);
+      await call(bob, "profile", null, { ...pb, shareBranch: true });
+      assert.equal((await call(alice)).people[0].branch, undefined);
+      await call(bob, "profile", null, {
+        ...pb,
+        shareBranch: true,
+        branch: "ECE",
+      });
+      assert.equal((await call(alice)).people[0].branch, "ECE");
+      await call(bob, "profile", null, { ...pb, branch: "ECE" });
+      assert.equal((await call(alice)).people[0].branch, undefined);
+    },
+  );
+  await t.test(
+    "Visibility and required preferences apply to requests",
+    async () => {
+      await call(bob, "profile", null, { ...pb, visible: false });
+      assert.equal((await call(alice)).people.length, 0);
+      await assert.rejects(call(alice, "request", b), /unavailable/);
+      await call(bob, "profile", null, {
+        ...pb,
+        prefs: [0, ...pb.prefs.slice(1)],
         hard: [0],
       });
-      await assert.rejects(call(a, "request", b), /Required preferences/);
-      await call(b, "profile", null, { ...p, name: "B" });
+      await assert.rejects(call(alice, "request", b), /Required preferences/);
+      await call(bob, "profile", null, pb);
     },
   );
-  await t.test("chat requires acceptance by recipient", async () => {
-    await call(a, "save", b, true);
-    assert.deepEqual((await call(a)).saved, [b]);
-    await call(a, "request", b);
-    await assert.rejects(call(a, "accept", b), /incoming/);
-    await assert.rejects(call(a, "message", b, "Hi"), /accepted/);
-    assert.equal((await call(b)).links[a], "incoming");
-    await call(b, "accept", a);
-    await call(a, "message", b, "Hello");
-    assert.equal((await call(b)).chats[a][0].text, "Hello");
-    await call(b, "seen");
-    assert.ok((await call(b)).seen > 0);
-  });
   await t.test(
-    "moderators can review reports but ordinary users cannot approve or read others’ chats",
+    "Saved, requested, declined and reported identities stay hidden on both sides",
     async () => {
+      await call(alice, "save", b, true);
+      assert.deepEqual((await call(alice)).saved, [b]);
+      await call(alice, "request", b);
+      await assert.rejects(call(alice, "accept", b), /incoming/);
+      await assert.rejects(call(alice, "message", b, "Hi"), /accepted/);
+      const data = await call(bob);
+      assert.equal(data.links[a], "incoming");
+      assert.equal(data.events[0].id, a);
+      hidden(data, "Alice", alice);
+      hidden(await call(alice), "Bob", bob);
+      await call(bob, "disconnect", a);
+      await call(alice, "report", b, "review");
+      const owner = await call(alice);
+      hidden(owner, "Bob", bob);
+      assert.equal(owner.reports[0].id, b);
+      await call(alice, "resolve", owner.reports[0].key);
+      hidden(await call(bob), "Alice", alice);
+    },
+  );
+  await t.test(
+    "Acceptance unlocks only the pair, with no email or authentication identifier",
+    async () => {
+      await call(alice, "request", b);
+      await call(bob, "accept", a);
+      await call(alice, "message", b, "Hello");
+      const data = await call(bob);
+      assert.equal(data.chats[a][0].text, "Hello");
+      assert.equal(data.people[0].name, "Alice");
+      assert.equal(data.people[0].listing, pa.listing);
+      assert.equal(data.people[0].photo, pa.photo);
+      assert.equal((await call(alice)).people[0].bio, pb.bio);
+      assert.ok(!JSON.stringify(data).includes("alice@example.org"));
+      assert.ok(!JSON.stringify(data).includes(alice));
+      await call(bob, "seen");
+      assert.ok((await call(bob)).seen > 0);
       await assert.rejects(
-        call(b, "approve", null, "c@example.org"),
+        call(bob, "approve", null, "cara@example.org"),
         /Moderator/,
       );
-      await call(a, "approve", null, "c@example.org");
-      await call(c, "profile", null, { ...p, name: "C" });
-      assert.deepEqual((await call(c)).chats, {});
-      await call(b, "report", a, "review");
-      assert.deepEqual((await call(b)).reports, []);
-      const r = (await call(a)).reports[0];
-      assert.equal(r.reason, "review");
-      await call(a, "resolve", r.key);
-      await call(a, "revoke", c);
-      assert.equal((await call(c)).allowed, false);
+      await call(alice, "approve", null, "cara@example.org");
+      await call(cara, "profile", null, pc);
+      const third = await call(cara);
+      hidden(third, "Bob", bob);
+      hidden(third, "Alice", alice);
+      assert.deepEqual(third.chats, {});
+      await call(alice, "revoke", null, "cara@example.org");
+      assert.equal((await call(cara)).allowed, false);
     },
   );
   await t.test(
-    "blocking removes both sides, bookmarks and messages, deletion cascades",
+    "Disconnect, re-request, block, unblock and deletion never restore previous visibility",
     async () => {
-      await call(b, "block", a);
-      assert.equal((await call(a)).people.length, 0);
-      assert.deepEqual((await call(a)).saved, []);
-      await assert.rejects(call(a, "message", b, "Hi"), /unavailable/);
-      await call(b, "unblock", a);
-      assert.deepEqual((await call(b)).chats, {});
-      await call(b, "delete");
-      assert.equal((await call(a)).people.length, 0);
+      await call(bob, "disconnect", a);
+      hidden(await call(alice), "Bob", bob);
+      hidden(await call(bob), "Alice", alice);
+      await call(bob, "request", a);
+      hidden(await call(alice), "Bob", bob);
+      await call(alice, "accept", b);
+      await call(bob, "block", a);
+      const blocked = await call(bob);
+      hidden(blocked, "Alice", alice);
+      assert.deepEqual(blocked.blocked, [a]);
+      assert.equal((await call(alice)).people.length, 0);
+      assert.deepEqual((await call(alice)).saved, []);
+      await assert.rejects(call(alice, "message", b, "Hi"), /unavailable/);
+      await call(bob, "unblock", a);
+      assert.deepEqual((await call(bob)).chats, {});
+      hidden(await call(bob), "Alice", alice);
+      await call(bob, "delete");
+      assert.equal((await call(alice)).people.length, 0);
     },
   );
 });
