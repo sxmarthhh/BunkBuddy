@@ -1,3 +1,4 @@
+import { portalOf } from "./apartment.js";
 import { aliasFor } from "./privacy.js";
 import React, { useState, useEffect, useRef } from "react";
 import { Avatar, Empty, Connect, Match } from "./ui";
@@ -61,12 +62,13 @@ export function Connections({ ctx }) {
               <span>
                 {p.name}
                 <small>
-                  {p.gender} · {p.year} · {p.block}
+                  {p.gender} · {p.year} ·{" "}
+                  {p.flat ? "Apartment · " + p.flat.area : p.block}
                 </small>
               </span>
             </button>
             <div className="line">
-              <Match p={p} me={d.me} />
+              {portalOf(p) === ctx.portal && <Match p={p} me={d.me} />}
               {tab === "Requests" && (
                 <button
                   onClick={() =>
@@ -350,7 +352,8 @@ export function AccountModal({ ctx, title, p }) {
             <div>
               <h3>{p.name}</h3>
               <p>
-                {p.gender} · {p.year} · {p.block}
+                {p.gender} · {p.year} ·{" "}
+                {p.flat ? "Apartment · " + p.flat.area : p.block}
               </p>
             </div>
           </div>
@@ -366,9 +369,12 @@ export function AccountModal({ ctx, title, p }) {
                 {accepting
                   ? "You’ll both see"
                   : "Only if they accept, you’ll both see"}{" "}
-                each other’s name, profile photo, branch, bio and vacancy notes.
-                You can then message each other. Your sign-in email stays
-                private.
+                each other’s name, profile photo, branch, bio and{" "}
+                {p.flat
+                  ? "any apartment name and property photos"
+                  : "vacancy notes"}{" "}
+                for this {p.flat ? "apartment" : "hostel"} profile. You can then
+                message each other. Your sign-in email stays private.
               </p>
             </div>
           </div>
@@ -421,7 +427,7 @@ export function AccountModal({ ctx, title, p }) {
           <p className="note">
             {demo
               ? "Fictional profiles. Changes are saved in this browser. Avoid entering personal information in the demo."
-              : "Anyone with Gmail can join. When visible, your card shows an alias, gender, year, room preferences, vacancy status and habits. Sharing your branch is optional. Only accepted connections see your full profile. Your sign-in email stays off profiles. A suspension can retain your email even after account deletion."}
+              : "Anyone with Gmail can join. When visible, your card shows an alias, gender, year, room preferences, vacancy status and habits. Sharing your branch is optional. Apartment preferences, costs, locality and written requirements are visible before connecting. Only accepted connections see your full profile from the portal where you connected. Chats and blocks are shared across portals. Your sign-in email stays off profiles. A suspension can retain your email even after account deletion."}
           </p>
           <button onClick={() => open("My profile")}>
             Edit profile & visibility
@@ -506,7 +512,7 @@ export function AccountModal({ ctx, title, p }) {
           <p>
             {demo
               ? "Reset all demo edits, chats and bookmarks on this device?"
-              : "Permanently remove your profile, login, chats, listings and connections? This cannot be undone."}
+              : "Permanently remove both profiles, property photos, login, chats, listings and connections? This cannot be undone."}
           </p>
           <button className="danger" onClick={() => leave(true)}>
             {title}

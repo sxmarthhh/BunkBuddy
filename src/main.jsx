@@ -18,18 +18,20 @@ import {
   Shield,
   Info,
   ArrowRight,
-  Sparkles,
   Building2,
-  LockKeyhole,
 } from "lucide-react";
-import { db, rpc, emailEnabled } from "./api";
+import { Home, Switch, titles } from "./home";
+import { db, portalRpc, emailEnabled } from "./api";
 import { eligible } from "./matching";
 import { demoAction, startDemo, restoreDemo } from "./demo";
 import { Logo, Avatar, Modal } from "./ui";
 import { Editor, Agreement, Filters } from "./forms";
-import { Discover, Profile, Group, Compare, Hero } from "./discover";
+import { Discover, Profile, Group, Compare } from "./discover";
 import { Admin, AccountModal, Messages, Connections } from "./social";
 import "./style.css";
+import livingRoom from "./sample-0.webp";
+import bedroom from "./sample-1.webp";
+import kitchen from "./sample-2.webp";
 
 const read = (key, fallback) => {
   try {
@@ -47,11 +49,11 @@ const save = (key, value) => {
   }
 };
 const key = "bunkbuddy.v1";
-function loadDemo() {
+function loadDemo(portal) {
   const saved = read(key, null);
-  if (!saved) return startDemo();
+  if (!saved) return restoreDemo(startDemo(), portal);
   // Upgrade older fictional snapshots so saved searches and pending requests use masks.
-  const next = restoreDemo(saved);
+  const next = restoreDemo(saved, portal);
   save(key, next);
   return next;
 }
@@ -62,7 +64,7 @@ const pages = {
   Messages: MessageCircle,
   Hostels: Building2,
 };
-function Access({ enter, session, error, refresh, leave }) {
+function Access({ enter, session, error, refresh, leave, portal, choose }) {
   const [msg, status] = useState(""),
     [busy, setBusy] = useState(false);
   async function login(e) {
@@ -84,140 +86,94 @@ function Access({ enter, session, error, refresh, leave }) {
     }
   }
   return (
-    <>
-      <header>
-        <div className="container bar">
-          <Logo />
-          <button onClick={enter}>
-            Explore demo
-            <ArrowRight />
+    <Modal
+      title={
+        titles[portal] +
+        (portal === "hostel" ? " · On Campus" : " · Off Campus")
+      }
+      close={() => choose(null)}
+    >
+      <div className={"scene is-" + portal} />
+      {session ? (
+        <>
+          <p>
+            {error ||
+              "We couldn’t open this account. Sign out and choose a personal @gmail.com address with Google."}
+          </p>
+          <small>{session.user.email}</small>
+          <button onClick={refresh}>Check access</button>
+          <button onClick={() => leave(false)}>Sign out</button>
+          {!error?.includes("Apartment setup") && (
+            <button
+              className="plain danger"
+              onClick={() => {
+                if (
+                  confirm(
+                    "Permanently delete this sign-in and any connected profile data?",
+                  )
+                )
+                  leave(true);
+              }}
+            >
+              Delete account
+            </button>
+          )}
+        </>
+      ) : (
+        <>
+          <p>
+            Anyone with a Gmail account can join. BunkBuddy doesn’t verify MIT
+            Manipal enrollment.
+          </p>
+          <button
+            className="primary"
+            onClick={async () => {
+              try {
+                sessionStorage.setItem("bb.return", portal);
+              } catch {}
+              const { error } = await db.auth.signInWithOAuth({
+                provider: "google",
+                options: {
+                  redirectTo: location.origin,
+                  queryParams: { prompt: "select_account" },
+                },
+              });
+              if (error) status(error.message);
+            }}
+          >
+            Continue with Google
           </button>
-        </div>
-      </header>
-      <main className="container">
-        <Hero landing>
-          <button className="primary" onClick={enter}>
-            Explore demo
-            <ArrowRight />
-          </button>
-        </Hero>
-        <div className="landing">
-          <section className="stack">
-            <h2>Made for hostel life</h2>
-            {[
-              [
-                Sparkles,
-                "See what you have in common",
-                "Compare ten habits, from sleep schedules to study routines.",
-              ],
-              [
-                Users,
-                "Find your people",
-                "Save profiles, compare roommates or look for a group.",
-              ],
-              [
-                LockKeyhole,
-                "Connect by mutual choice",
-                "Only an accepted request reveals names and photos and unlocks chat.",
-              ],
-            ].map(([Icon, t, body]) => (
-              <div className="line feature" key={t}>
-                <Icon />
-                <div>
-                  <h3>{t}</h3>
-                  <p>{body}</p>
-                </div>
-              </div>
-            ))}
-          </section>
-          <section className="panel stack">
-            <h2>Join BunkBuddy</h2>
-            {!db ? (
-              <>
-                <p>
-                  This build runs entirely on your device with fictional
-                  students. Live sign-in is not connected.
-                </p>
-                <button className="primary" onClick={enter}>
-                  Open demo
-                </button>
-              </>
-            ) : session ? (
-              <>
-                <p>
-                  {error ||
-                    "We couldn’t open this account. Sign out and choose a personal @gmail.com address with Google."}
-                </p>
-                <small>{session.user.email}</small>
-                <button onClick={refresh}>Check access</button>
-                <button onClick={() => leave(false)}>Sign out</button>
-                <button
-                  className="plain danger"
-                  onClick={() => {
-                    if (
-                      confirm(
-                        "Permanently delete this sign-in and any connected profile data?",
-                      )
-                    )
-                      leave(true);
-                  }}
-                >
-                  Delete account
-                </button>
-              </>
-            ) : (
-              <>
-                <p>
-                  Anyone with a Gmail account can join. BunkBuddy doesn’t verify
-                  MIT Manipal enrollment.
-                </p>
-                <button
-                  className="primary"
-                  onClick={async () => {
-                    const { error } = await db.auth.signInWithOAuth({
-                      provider: "google",
-                      options: {
-                        redirectTo: location.origin,
-                        queryParams: { prompt: "select_account" },
-                      },
-                    });
-                    if (error) status(error.message);
-                  }}
-                >
-                  Continue with Google
-                </button>
-                {emailEnabled && (
-                  <form onSubmit={login} className="stack">
-                    <label className="field">
-                      Email
-                      <input
-                        type="email"
-                        required
-                        name="email"
-                        autoComplete="email"
-                      />
-                    </label>
-                    <label className="field">
-                      Password
-                      <input
-                        type="password"
-                        name="password"
-                        required
-                        minLength="8"
-                        autoComplete="current-password"
-                      />
-                    </label>
-                    <button disabled={busy}>Sign in</button>
-                  </form>
-                )}
-                <p role="status">{msg || error}</p>
-              </>
-            )}
-          </section>
-        </div>
-        <Footer />
-      </main>
-    </>
+          {emailEnabled && (
+            <form onSubmit={login} className="stack">
+              <label className="field">
+                Email
+                <input
+                  type="email"
+                  required
+                  name="email"
+                  autoComplete="email"
+                />
+              </label>
+              <label className="field">
+                Password
+                <input
+                  type="password"
+                  name="password"
+                  required
+                  minLength="8"
+                  autoComplete="current-password"
+                />
+              </label>
+              <button disabled={busy}>Sign in</button>
+            </form>
+          )}
+          {(msg || error) && <p role="status">{msg || error}</p>}
+        </>
+      )}
+      <button onClick={() => enter(portal)}>
+        Explore demo <ArrowRight />
+      </button>
+    </Modal>
   );
 }
 function Footer({ demo }) {
@@ -228,12 +184,39 @@ function Footer({ demo }) {
     </footer>
   );
 }
+function route() {
+  const params = new URLSearchParams(location.search);
+  let portal = params.get("portal");
+  if (!["hostel", "apartment"].includes(portal)) portal = null;
+  return { portal, demo: !db || params.has("demo") };
+}
 function App() {
-  const [demo, setDemo] = useState(!db || location.search === "?demo"),
-    [session, sessionSet] = useState(null),
-    [d, update] = useState(() =>
-      !db || location.search === "?demo" ? loadDemo() : null,
-    );
+  const [r, setRoute] = useState(route);
+  function navigate(portal, demo = r.demo, replace = false) {
+    const query = new URLSearchParams();
+    if (demo && db) query.set("demo", "");
+    if (portal) query.set("portal", portal);
+    const url =
+      location.pathname +
+      (query.size ? "?" + query.toString().replace("demo=", "demo") : "");
+    history[replace ? "replaceState" : "pushState"](null, "", url);
+    setRoute({ portal, demo: demo || !db });
+    window.scrollTo(0, 0);
+  }
+  useEffect(() => {
+    const back = () => setRoute(route());
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, []);
+  return (
+    <Workspace key={String(r.demo) + r.portal} {...r} navigate={navigate} />
+  );
+}
+function Workspace({ demo, portal, navigate }) {
+  const choose = (k) => navigate(k);
+  const rpc = (type, id, value) => portalRpc(portal, type, id, value);
+  const [session, sessionSet] = useState(null),
+    [d, update] = useState(() => (demo && portal ? loadDemo(portal) : null));
   const [loading, load] = useState(!!db && !demo),
     [error, fail] = useState(""),
     [dark, theme] = useState(() => read("bb.theme", false));
@@ -242,7 +225,7 @@ function App() {
     [menu, drop] = useState(false),
     [filters, setFilters] = useState({}),
     [selected, pick] = useState(null);
-  const [chosen, choose] = useState([]),
+  const [chosen, setChosen] = useState([]),
     [comparing, compare] = useState(false),
     [notice, say] = useState("");
   const currentId = useRef(null);
@@ -272,7 +255,7 @@ function App() {
     close();
     drop(false);
     pageSet("Discover");
-    choose([]);
+    setChosen([]);
     compare(false);
     setFilters({});
     pick(null);
@@ -293,11 +276,11 @@ function App() {
   }
   function toggle(id) {
     if (chosen.includes(id)) {
-      choose(chosen.filter((x) => x !== id));
+      setChosen(chosen.filter((x) => x !== id));
       return;
     }
     if (chosen.length >= 3) return toast("Compare up to three profiles.");
-    choose([...chosen, id]);
+    setChosen([...chosen, id]);
     compare(true);
     close();
   }
@@ -320,14 +303,26 @@ function App() {
   useEffect(() => {
     if (!db || demo) return;
     const { data } = db.auth.onAuthStateChange((event, s) => {
+      if (s && !portal) {
+        let dest;
+        try {
+          dest = sessionStorage.getItem("bb.return");
+          sessionStorage.removeItem("bb.return");
+        } catch {}
+        if (["hostel", "apartment"].includes(dest)) {
+          navigate(dest, false, true);
+          return;
+        }
+      }
       if (s?.user.id !== currentId.current) fail("");
       sessionSet(s);
       if (s && currentId.current !== s.user.id) {
         seq.current++;
         update(null);
         reset();
-        load(true);
+        load(Boolean(portal));
       }
+      if (!portal) load(false);
       currentId.current = s?.user.id;
       if (!s) {
         seq.current++;
@@ -339,7 +334,8 @@ function App() {
     return () => data.subscription.unsubscribe();
   }, [demo]);
   async function refresh() {
-    if (!session || demo || currentId.current !== session.user.id) return;
+    if (!portal || !session || demo || currentId.current !== session.user.id)
+      return;
     const n = ++seq.current;
     try {
       const data = await rpc();
@@ -357,14 +353,16 @@ function App() {
         update(null);
         reset();
         fail(e.message);
-        toast("Could not sync. Check your connection.");
+        if (!e.message?.includes("Apartment setup"))
+          toast("Could not sync. Check your connection.");
       }
     } finally {
       if (n === seq.current) load(false);
     }
   }
   useEffect(() => {
-    if (!session || demo || currentId.current !== session.user.id) return;
+    if (!portal || !session || demo || currentId.current !== session.user.id)
+      return;
     refresh();
     // Check the small per-user revision as a fallback if realtime is interrupted.
     let revision = null;
@@ -421,7 +419,7 @@ function App() {
         await refresh();
       }
       if (type === "block" || type === "disconnect")
-        choose(chosen.filter((item) => item !== id));
+        setChosen(chosen.filter((item) => item !== id));
       if (msg) toast(msg);
       return true;
     } catch (e) {
@@ -435,17 +433,17 @@ function App() {
     try {
       if (demo) {
         if (remove) {
-          const fresh = startDemo();
+          const fresh = restoreDemo(startDemo(), portal);
           save(key, fresh);
           update(fresh);
         } else {
-          setDemo(false);
-          update(null);
+          navigate(null, false, true);
         }
       } else {
         if (remove) await rpc("delete");
         await db.auth.signOut({ scope: "local" });
         sessionSet(null);
+        navigate(null, false, true);
         update(null);
       }
       reset();
@@ -453,13 +451,15 @@ function App() {
       toast(e.message);
     }
   }
-  function enter() {
-    seq.current++;
-    reset();
-    update(loadDemo());
-    setDemo(true);
-    load(false);
+  function enter(k) {
+    navigate(k, true);
   }
+  const home = (
+    <Home
+      {...{ choose, dark, theme, demo, enter, session, leave }}
+      offline={!db}
+    />
+  );
   const alert = notice ? (
     <div className="toast" role="status">
       {notice}
@@ -472,14 +472,28 @@ function App() {
         <p>Loading your matches…</p>
       </div>
     );
+  if (!portal) return home;
   if (!d)
     return (
       <>
-        <Access {...{ enter, session, error, refresh, leave }} />
+        {home}
+        <Access
+          {...{ enter, session, error, refresh, leave, portal, choose }}
+        />
         {alert}
       </>
     );
   const ctx = {
+    portal,
+    getPhotos: async (id) => {
+      if (!demo) return rpc("gallery", id);
+      if (!id) return d.gallery || [];
+      return id === "d13" &&
+        d.origins[id] === "apartment" &&
+        d.links[id] === "connected"
+        ? [livingRoom, bedroom, kitchen]
+        : [];
+    },
     d,
     act,
     find,
@@ -502,9 +516,10 @@ function App() {
       <main className="onboard container">
         <div className="line between">
           <Logo />
+          <Switch portal={portal} choose={choose} />
           <button onClick={() => leave()}>Sign out</button>
         </div>
-        <h2>Create your profile</h2>
+        <h2>Create your {titles[portal].toLowerCase()} profile</h2>
         <Editor ctx={ctx} />
         {alert}
       </main>
@@ -554,22 +569,31 @@ function App() {
     <>
       <header>
         <div className="bar container">
-          <button className="brand" onClick={() => go("Discover")}>
-            <Logo />
-            {demo && <span className="demoMark">Demo</span>}
-          </button>
+          <div className="line brandGroup">
+            <button
+              className="brand"
+              aria-label="BunkBuddy home"
+              onClick={() => choose(null)}
+            >
+              <Logo />
+              {demo && <span className="demoMark">Demo</span>}
+            </button>
+            <Switch portal={portal} choose={choose} />
+          </div>
           <nav>
-            {Object.entries(pages).map(([name, Icon]) => (
-              <button
-                key={name}
-                className={page === name ? "current" : ""}
-                aria-current={page === name ? "page" : undefined}
-                onClick={() => go(name)}
-              >
-                <Icon />
-                {name}
-              </button>
-            ))}
+            {Object.entries(pages)
+              .filter(([k]) => portal === "hostel" || k !== "Hostels")
+              .map(([name, Icon]) => (
+                <button
+                  key={name}
+                  className={page === name ? "current" : ""}
+                  aria-current={page === name ? "page" : undefined}
+                  onClick={() => go(name)}
+                >
+                  <Icon />
+                  {name}
+                </button>
+              ))}
           </nav>
           <div className="userbar">
             <button
@@ -622,7 +646,10 @@ function App() {
                       },
                     ],
                     [Users, "Group matches"],
-                    [Building2, "My hostel listing"],
+                    ...(portal === "hostel"
+                      ? [[Building2, "My hostel listing"]]
+                      : []),
+                    [ArrowLeftRight, "Switch portal", () => choose(null)],
                     [Info, "Roommate agreement"],
                     ...(d.admin ? [[ShieldCheck, "Admin dashboard"]] : []),
                     [
@@ -672,7 +699,7 @@ function App() {
             className="icon"
             aria-label="Stop comparing"
             onClick={() => {
-              choose([]);
+              setChosen([]);
               compare(false);
             }}
           >

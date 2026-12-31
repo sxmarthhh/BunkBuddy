@@ -1,3 +1,4 @@
+import { emptyFlat, areas, layouts, furnishings } from "./apartment.js";
 import { defaultProfile, years, rooms } from "./matching.js";
 import { privacyView } from "./privacy.js";
 const seeds = [
@@ -145,9 +146,67 @@ function fictionalPeople() {
   }));
   return people;
 }
-export function restoreDemo(data) {
-  // Regenerate fictional identities only for accepted connections on each change.
-  return privacyView({ ...data, people: fictionalPeople() });
+const needs = [
+  "I like to cook dinner at home and split groceries. Happy to share a weekly cleaning rota.",
+  "Looking for someone who enjoys a quiet home and the occasional movie night.",
+  "Let’s find a place within walking distance of campus. I prefer a separate desk for studying.",
+  "I’d love a flat with good light and room for plants.",
+  "An early riser who likes keeping shared spaces clean.",
+  "We could share cooking duties and take turns buying groceries.",
+];
+function flatPerson(p, i) {
+  const { room, block, listing, ...basic } = p;
+  const have = i % 3 !== 2;
+  return {
+    ...basic,
+    flat: {
+      ...emptyFlat,
+      status: have ? "Have a flat" : "Looking together",
+      area: areas[i % 8],
+      bhk: layouts[(i + 1) % 5],
+      rent: have ? String(7500 + i * 500) : "",
+      budget: have ? "" : String(9500 + i * 500),
+      mates: String([1, 2, 3][i % 3]),
+      move: "2027-0" + (6 + (i % 4)) + "-01",
+      furnishing: furnishings[i % 3],
+      bedroom: i % 4 ? "Private" : "Shared",
+      wants: needs[i % needs.length],
+      building: have ? "Palm Gardens" : "",
+      deposit: have ? "15000" : "",
+      wifi: "350",
+      electricity: "600",
+    },
+  };
+}
+// Both demo portals share account-level links, conversations, blocks and reports.
+// Real property photos never enter this demo. Its optional sample uploads stay local.
+export function restoreDemo(data, portal = data.portal || "hostel") {
+  const homes = { ...data.homes, [data.portal || "hostel"]: data.me };
+  const bookmarks = {
+    ...data.bookmarks,
+    [data.portal || "hostel"]: data.saved,
+  };
+  const origins = data.origins || {
+    d12: "hostel",
+    d13: "apartment",
+    d14: "hostel",
+  };
+  if (!homes.apartment) homes.apartment = flatPerson(homes.hostel, 0);
+  if (!bookmarks.apartment) bookmarks.apartment = ["d3"];
+  const people = fictionalPeople().map((p, i) => {
+    const from = data.links[p.id] ? origins[p.id] || "hostel" : portal;
+    return from === "apartment" ? flatPerson(p, i) : p;
+  });
+  return privacyView({
+    ...data,
+    portal,
+    origins,
+    homes,
+    bookmarks,
+    me: homes[portal],
+    saved: bookmarks[portal],
+    people,
+  });
 }
 export function startDemo() {
   return restoreDemo({
@@ -197,13 +256,23 @@ export function demoAction(d, type, id, value) {
         : d.saved.filter((x) => x !== id);
       break;
     case "profile":
-      next.me = value;
+      next.me = { ...value };
+      if (value.gallery) next.gallery = value.gallery;
+      if (value.flat?.status === "Looking together") next.gallery = [];
+      delete next.me.gallery;
       if (!value.visible)
         for (const [key, status] of Object.entries(next.links))
-          if (status !== "connected") delete next.links[key];
+          if (
+            status !== "connected" &&
+            (next.origins[key] || "hostel") === next.portal
+          )
+            delete next.links[key];
       break;
     case "request":
-      if (!d.links[id]) next.links[id] = "outgoing";
+      if (!d.links[id]) {
+        next.links[id] = "outgoing";
+        next.origins[id] = d.portal;
+      }
       break;
     case "accept":
       if (d.links[id] === "incoming") next.links[id] = "connected";
@@ -225,6 +294,8 @@ export function demoAction(d, type, id, value) {
       delete next.links[id];
       delete next.chats[id];
       next.saved = next.saved.filter((x) => x !== id);
+      for (const k of Object.keys(next.bookmarks))
+        next.bookmarks[k] = next.bookmarks[k].filter((x) => x !== id);
       break;
     case "unblock":
       next.blocked = next.blocked.filter((x) => x !== id);

@@ -1,3 +1,4 @@
+import { charge, moveDate } from "./apartment.js";
 import Mascot from "./Mascot";
 import React, { useRef, useEffect } from "react";
 import {
@@ -21,6 +22,9 @@ import {
   UserRoundPlus,
   Clock3,
   MessageCircle,
+  CalendarDays,
+  House,
+  MapPin,
   Building2,
   DoorOpen,
 } from "lucide-react";
@@ -117,11 +121,12 @@ export function Modal({ title, children, close, wide = false }) {
     </dialog>
   );
 }
-export function Select({ title, options, value, set, empty }) {
+export function Select({ title, options, value, set, empty, required }) {
   return (
     <label className="field">
       {title}
       <select
+        required={required}
         aria-label={title}
         value={value}
         onChange={(e) => set(e.target.value)}
@@ -279,7 +284,34 @@ export function Identity({ p, me }) {
     </div>
   );
 }
-export function Hostel({ p }) {
+function FlatSummary({ f }) {
+  return (
+    <div className="flatSummary">
+      <div className="line between wrap">
+        <strong>
+          <MapPin size={16} />
+          {f.area}
+        </strong>
+        <strong>{charge(f)}</strong>
+      </div>
+      <p>
+        <House size={16} />
+        {f.bhk} · {f.furnishing} ·{" "}
+        {f.bedroom === "Either" ? "Any bedroom" : f.bedroom + " room"}
+      </p>
+      <p>
+        <CalendarDays size={16} />
+        {moveDate(f)} · {f.mates} {f.mates === "1" ? "flatmate" : "flatmates"}{" "}
+        needed
+      </p>
+      <span>
+        {f.status === "Have a flat" ? "Has a flat" : "Looking together"}
+      </span>
+    </div>
+  );
+}
+export function HousingSummary({ p }) {
+  if (p.flat) return <FlatSummary f={p.flat} />;
   return (
     <div className="hostel">
       <Building2 size={17} />
@@ -308,7 +340,8 @@ export function Card({ p, ctx, listing }) {
           <Save p={p} ctx={ctx} />
         )}
       </div>
-      <Hostel p={p} />
+      <HousingSummary p={p} />
+      {p.flat?.wants && <p className="brief">{p.flat.wants}</p>}
       {listing ? (
         <p className="listing">
           {p.masked ? "Bunk available · Details after you connect" : p.listing}

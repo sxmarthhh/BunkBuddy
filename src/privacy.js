@@ -1,3 +1,4 @@
+import { anonymousFlat } from "./apartment.js";
 // Alias labels use an opaque profile handle. They never use initials, email or Google IDs.
 // All operations use the complete handle, never the shortened display label.
 export const programs = [
@@ -31,6 +32,7 @@ export function profileView(p, connected) {
   return {
     id: p.id,
     alias,
+    ...(p.flat ? { flat: anonymousFlat(p.flat) } : {}),
     name: alias,
     masked: true,
     gender: p.gender,

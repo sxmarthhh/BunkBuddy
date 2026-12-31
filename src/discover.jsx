@@ -1,3 +1,11 @@
+import {
+  apartmentFilter,
+  portalOf,
+  price,
+  moveDate,
+  charge,
+} from "./apartment.js";
+import { FlatDetails } from "./apartment.jsx";
 import React, { useState, useRef } from "react";
 import {
   SlidersHorizontal,
@@ -31,26 +39,26 @@ import {
   Card,
   Connect,
   Empty,
-  Hostel,
+  HousingSummary,
   Identity,
   Save,
   Avatar,
   Select,
 } from "./ui";
 
-export function Hero({ open, landing = false, children }) {
+export function Hero({ open, apartment = false }) {
   return (
-    <section className="hero">
+    <section className={apartment ? "hero flatHero" : "hero"}>
       <div className="heroArt" />
       <div className="heroCopy">
         <div className="campus">
           <MapPin />
-          MIT Manipal
+          {apartment ? "Manipal · Off Campus" : "MIT Manipal · On Campus"}
         </div>
         <h1>
           Find your{" "}
           <span>
-            roommate
+            {apartment ? "flatmate" : "roommate"}
             <svg
               viewBox="0 0 260 15"
               preserveAspectRatio="none"
@@ -64,16 +72,16 @@ export function Hero({ open, landing = false, children }) {
           </span>
         </h1>
         <p>
-          {landing
-            ? "Match on routines first. Share profiles only by mutual choice."
+          {apartment
+            ? "Share a flat or find one together. Your identity stays private until you connect."
             : "Names and photos stay hidden until you both connect."}
         </p>
-        {children || (
+        {
           <button className="primary" onClick={() => open("Edit preferences")}>
             <SlidersHorizontal />
             Edit preferences
           </button>
-        )}
+        }
       </div>
     </section>
   );
@@ -96,9 +104,11 @@ export function Discover({ ctx, page }) {
   const pointer = useRef();
   const saved = page === "Saved",
     listing = page === "Hostels";
+  const apartment = ctx.portal === "apartment";
   const list = d.people
     .filter(
       (p) =>
+        portalOf(p) === ctx.portal &&
         !d.blocked.includes(p.id) &&
         (saved
           ? d.saved.includes(p.id)
@@ -106,7 +116,19 @@ export function Discover({ ctx, page }) {
             ? p.vacancy
             : !d.links[p.id] || d.links[p.id] === "outgoing") &&
         (saved || eligible(d.me, p)) &&
-        [p.branch, p.name, p.alias, p.block, p.year, p.gender, p.bio]
+        [
+          p.branch,
+          p.name,
+          p.alias,
+          p.block,
+          p.year,
+          p.gender,
+          p.bio,
+          p.flat?.area,
+          p.flat?.wants,
+          p.flat?.bhk,
+          p.flat?.status,
+        ]
           .join(" ")
           .toLowerCase()
           .includes(q.trim().toLowerCase()) &&
@@ -115,15 +137,21 @@ export function Discover({ ctx, page }) {
             !v ||
             (k === "min"
               ? score(d.me, p) >= v
-              : (isNaN(k) ? p[k] : answer(p, k)) === v),
+              : p.flat && (k in p.flat || k === "low" || k === "high")
+                ? apartmentFilter(p.flat, k, v)
+                : (isNaN(k) ? p[k] : answer(p, k)) === v),
         ),
     )
     .sort((a, b) =>
       sort === "Alias A–Z"
         ? a.alias.localeCompare(b.alias)
-        : sort === "Hostel block"
-          ? a.block.localeCompare(b.block, undefined, { numeric: true })
-          : score(d.me, b) - score(d.me, a),
+        : sort === "Lowest rent"
+          ? +price(a.flat) - price(b.flat)
+          : sort === "Move-in date"
+            ? a.flat.move.localeCompare(b.flat.move)
+            : sort === "Hostel block"
+              ? a.block.localeCompare(b.block, undefined, { numeric: true })
+              : score(d.me, b) - score(d.me, a),
     );
   const active = Object.values(f).filter(Boolean).length;
   const ci = cursor % list.length,
@@ -156,7 +184,7 @@ export function Discover({ ctx, page }) {
           </button>
         </div>
       ) : (
-        <Hero open={open} />
+        <Hero open={open} apartment={apartment} />
       )}
       <div className="toolbar">
         <h2>
@@ -190,7 +218,13 @@ export function Discover({ ctx, page }) {
               value={sort}
               onChange={(e) => order(e.target.value)}
             >
-              {["Best match", "Alias A–Z", "Hostel block"].map((x) => (
+              {[
+                "Best match",
+                "Alias A–Z",
+                ...(apartment
+                  ? ["Lowest rent", "Move-in date"]
+                  : ["Hostel block"]),
+              ].map((x) => (
                 <option key={x}>{x}</option>
               ))}
             </select>
@@ -213,7 +247,14 @@ export function Discover({ ctx, page }) {
             .filter(([, v]) => v)
             .map(([k, v]) => (
               <button key={k} onClick={() => setFilters({ ...f, [k]: "" })}>
-                {k === "min" ? v + "% and above" : v}
+                {k === "min"
+                  ? v + "% and above"
+                  : ({
+                      low: "From ₹",
+                      high: "Up to ₹",
+                      mates: "Flatmates · ",
+                      move: "By ",
+                    }[k] || "") + v}
                 <X />
               </button>
             ))}
@@ -328,13 +369,21 @@ export function Discover({ ctx, page }) {
 }
 export function Profile({ ctx, p }) {
   const { d, chosen, toggle, open, act } = ctx;
+  const same = portalOf(p) === ctx.portal;
   return (
     <>
       <div className="top">
-        <Identity p={p} me={d.me} />
-        <Save p={p} ctx={ctx} />
+        <Identity p={p} me={same ? d.me : null} />
+        {same && <Save p={p} ctx={ctx} />}
       </div>
-      <Hostel p={p} />
+      {!same && (
+        <p className="note">
+          This connection is from {p.flat ? "Apartment" : "Hostel"}. Switch
+          portals to compare your preferences.
+        </p>
+      )}
+      <HousingSummary p={p} />
+      {p.flat && <FlatDetails p={p} ctx={ctx} />}
       {p.masked ? (
         <div className="privacyNote">
           <LockKeyhole size={18} />
@@ -355,10 +404,12 @@ export function Profile({ ctx, p }) {
       )}
       {p.listing && <p className="note">Vacancy · {p.listing}</p>}
       <div className="actions">
-        <button onClick={() => toggle(p.id)}>
-          {chosen.includes(p.id) ? <Check /> : <ArrowLeftRight />}
-          {chosen.includes(p.id) ? "Selected" : "Compare"}
-        </button>
+        {same && (
+          <button onClick={() => toggle(p.id)}>
+            {chosen.includes(p.id) ? <Check /> : <ArrowLeftRight />}
+            {chosen.includes(p.id) ? "Selected" : "Compare"}
+          </button>
+        )}
         <Connect p={p} ctx={ctx} />
       </div>
       {d.links[p.id] === "incoming" && (
@@ -368,26 +419,30 @@ export function Profile({ ctx, p }) {
           Decline request
         </button>
       )}
-      <h3>Compatibility breakdown</h3>
-      <p className="hint">
-        Each bar shows points earned out of the factor’s weight. Similar habits
-        get partial credit. Smoking, food and AC need an exact match.
-      </p>
-      {breakdown(d.me, p).map(({ label, weight, points }, i) => (
-        <div key={label} className="meter">
-          <div className="line between">
-            <strong>{label}</strong>
-            <span>
-              {points} / {weight}
-            </span>
-          </div>
-          <progress max={weight} value={points} />
-          <div className="between line hint">
-            <span>You · {answer(d.me, i)}</span>
-            <span>{answer(p, i)}</span>
-          </div>
-        </div>
-      ))}
+      {same && (
+        <>
+          <h3>Compatibility breakdown</h3>
+          <p className="hint">
+            Each bar shows points earned out of the factor’s weight. Similar
+            habits get partial credit. Smoking, food and AC need an exact match.
+          </p>
+          {breakdown(d.me, p).map(({ label, weight, points }, i) => (
+            <div key={label} className="meter">
+              <div className="line between">
+                <strong>{label}</strong>
+                <span>
+                  {points} / {weight}
+                </span>
+              </div>
+              <progress max={weight} value={points} />
+              <div className="between line hint">
+                <span>You · {answer(d.me, i)}</span>
+                <span>{answer(p, i)}</span>
+              </div>
+            </div>
+          ))}
+        </>
+      )}
       <div className="line wrap">
         <button className="plain" onClick={() => open("Report profile", p)}>
           <Flag />
@@ -409,9 +464,33 @@ export function Profile({ ctx, p }) {
     </>
   );
 }
+function meRows(apt) {
+  return apt
+    ? [
+        ["Locality", (p) => p.flat.area],
+        ["Status", (p) => p.flat.status],
+        ["Rent / budget", (p) => charge(p.flat)],
+        ["Move in", (p) => moveDate(p.flat)],
+        ["Property", (p) => p.flat.bhk],
+        ["Bedroom", (p) => p.flat.bedroom],
+        ["Furnishing", (p) => p.flat.furnishing],
+        ["Flatmates", (p) => p.flat.mates],
+        ["Requirements", (p) => p.flat.wants || "—"],
+      ]
+    : [
+        ["Block", (p) => p.block],
+        ["Room", (p) => p.room],
+      ];
+}
 export function Compare({ ctx }) {
   const { d, chosen, open, toggle } = ctx;
   const set = [d.me, ...chosen.map((id) => ctx.find(id)).filter(Boolean)];
+  const rows = [
+    ["Gender", (p) => p.gender],
+    ["Year", (p) => p.year],
+    ...meRows(ctx.portal === "apartment"),
+    ...factors.map(([label], i) => [label, (p) => answer(p, i)]),
+  ];
   return (
     <>
       <div className="scroll">
@@ -436,21 +515,11 @@ export function Compare({ ctx }) {
             </tr>
           </thead>
           <tbody>
-            {[
-              "Gender",
-              "Year",
-              "Block",
-              "Room",
-              ...factors.map((f) => f[0]),
-            ].map((t, i) => (
+            {rows.map(([t, format]) => (
               <tr key={t}>
                 <th>{t}</th>
                 {set.map((p) => (
-                  <td key={p.id}>
-                    {i < 4
-                      ? [p.gender, p.year, p.block, p.room][i]
-                      : answer(p, i - 4)}
-                  </td>
+                  <td key={p.id}>{format(p)}</td>
                 ))}
               </tr>
             ))}
@@ -472,7 +541,10 @@ export function Group({ ctx }) {
   const candidates = d.people.filter(
     (p) =>
       !d.blocked.includes(p.id) &&
-      p.room === (size === "3" ? "Triple sharing" : "Four sharing"),
+      portalOf(p) === ctx.portal &&
+      (p.flat
+        ? Number(p.flat.mates) === Number(size) - 1
+        : p.room === (size === "3" ? "Triple sharing" : "Four sharing")),
   );
   const teams = groups(d.me, candidates, +size);
   return (
@@ -485,7 +557,9 @@ export function Group({ ctx }) {
       />
       <p className="hint">
         Average compatibility across every pair, using up to 24 top candidates
-        looking for this room size. Check block preferences before agreeing.
+        looking for this group size. Check{" "}
+        {ctx.portal === "apartment" ? "locality and rent" : "block preferences"}{" "}
+        before agreeing.
       </p>
       {teams.length ? (
         teams.map(({ team, total }, i) => (
@@ -499,7 +573,7 @@ export function Group({ ctx }) {
               >
                 <Avatar person={p} />
                 {p.name}
-                <small>{p.block}</small>
+                <small>{p.flat?.area || p.block}</small>
                 <ChevronRight />
               </button>
             ))}

@@ -10,9 +10,24 @@ import {
 } from "./matching";
 import { programs } from "./privacy.js";
 import { Avatar, Select } from "./ui";
+import { ApartmentFields, FlatFilters } from "./apartment.jsx";
+import { emptyFlat, publicTextError, costs, portalOf } from "./apartment.js";
 export function Editor({ ctx, mode }) {
   const { d, act, close, toast, open } = ctx;
-  const [p, set] = useState(d.me || defaultProfile);
+  const apartment = ctx.portal === "apartment";
+  const [gallery, setGallery] = useState(d.me ? undefined : []);
+  const [busy, setBusy] = useState(false);
+  const [p, set] = useState(() => {
+    if (d.me) return d.me;
+    const initial = { ...defaultProfile, ...d.seed };
+    if (apartment) {
+      const { room, block, listing, ...base } = initial;
+      return { ...base, flat: { ...emptyFlat } };
+    }
+    return initial;
+  });
+  const setFlat = (patch) =>
+    set((prev) => ({ ...prev, flat: { ...prev.flat, ...patch } }));
   const update = (k, v) => set((prev) => ({ ...prev, [k]: v }));
   const edit = mode === "My profile" || !d.me,
     prefs = mode === "Edit preferences" || !d.me;
@@ -42,40 +57,56 @@ export function Editor({ ctx, mode }) {
           240,
         );
       image.close();
-      update("photo", canvas.toDataURL("image/jpeg", 0.78));
+      const raw = canvas.toDataURL("image/jpeg", 0.78);
+      if (raw.length > 87000) throw Error();
+      update("photo", raw);
     } catch {
       toast("Use a JPG, WebP or PNG under 8 MB.");
     }
   }
   async function submit(e) {
     e.preventDefault();
+    if (busy) return;
     if (!p.name.trim() || !p.branch.trim())
       return toast("Enter a name and branch.");
-    if (
-      await act(
-        "profile",
-        null,
-        {
-          ...p,
-          name: p.name.trim(),
-          branch: p.branch.trim(),
-          listing: p.listing.trim(),
-        },
-        "Changes saved",
-      )
-    )
-      close();
+    const payload = { ...p, name: p.name.trim(), branch: p.branch.trim() };
+    if (apartment) {
+      payload.flat = {
+        ...p.flat,
+        area: p.flat.area.trim(),
+        wants: p.flat.wants
+          .trim()
+          .replace(/[‘’]/g, "'")
+          .replace(/[–—]/g, "-")
+          .replace(/\s+/g, " "),
+        building: p.flat.building.trim(),
+      };
+      if (payload.flat.status === "Looking together")
+        Object.assign(payload.flat, { building: "", rent: "" });
+      for (const key of ["rent", "budget", ...Object.keys(costs)]) {
+        if (payload.flat[key] !== "")
+          payload.flat[key] = String(Number(payload.flat[key]));
+      }
+      const error = publicTextError(payload.flat);
+      if (error) return toast(error);
+      if (gallery !== undefined) payload.gallery = gallery;
+    } else payload.listing = p.listing.trim();
+    if (await act("profile", null, payload, "Changes saved")) close();
   }
   return (
     <form onSubmit={submit} className="stack">
       {edit && (
         <>
           <p className="note">
-            Anyone with Gmail can join, including people outside MIT Manipal.
-            Your visible card shows your alias, gender, year, preferred block,
-            room type and habits. Your name, photo, bio and vacancy notes appear
-            only after you both connect. Avoid details that could identify you,
-            especially in small groups.
+            {ctx.demo
+              ? "This demo stays in this browser. Use sample information only."
+              : "Anyone with Gmail can join, including people outside MIT Manipal."}{" "}
+            Your name, profile photo and bio stay hidden until you both connect.
+            {apartment
+              ? " Your area, costs, requirements and habits appear on your anonymous card."
+              : " Your hostel preferences and habits appear on your anonymous card."}
+            {d.seed &&
+              " We copied your basics and habits to get you started. Changes here only affect this portal."}
           </p>
           <div className="line">
             <Avatar person={p} size={70} />
@@ -156,7 +187,8 @@ export function Editor({ ctx, mode }) {
               checked={p.visible}
               onChange={(e) => update("visible", e.target.checked)}
             />
-            Show my anonymous card and vacancy status in Discover
+            Show my anonymous card in {apartment ? "Apartment" : "Hostel"}{" "}
+            Discover
           </label>
           <p className="hint">
             When hidden, only accepted connections can see your profile. Keep
@@ -170,7 +202,13 @@ export function Editor({ ctx, mode }) {
           )}
         </>
       )}
-      {(prefs || mode === "My hostel listing") && (
+      {apartment && prefs && (
+        <ApartmentFields
+          {...{ ctx, gallery, setGallery, busy, setBusy, setFlat }}
+          f={p.flat}
+        />
+      )}
+      {!apartment && (prefs || mode === "My hostel listing") && (
         <>
           <div className="fields">
             <Select
@@ -215,7 +253,8 @@ export function Editor({ ctx, mode }) {
           <h3>Lifestyle & deal breakers</h3>
           <p className="hint">
             Choose your own habits. Tick “Required” to only match with people
-            who give the same answer. Monthly spending excludes hostel fees.
+            who give the same answer. Monthly spending excludes{" "}
+            {apartment ? "rent" : "hostel fees"}.
           </p>
           {factors.map(([name, w, opts], i) => (
             <div className="preference" key={name}>
@@ -261,8 +300,23 @@ export function Editor({ ctx, mode }) {
           ))}
         </>
       )}
+      {apartment && prefs && (
+        <label className="field">
+          Additional roommate requirements
+          <textarea
+            value={p.flat.wants}
+            maxLength={320}
+            placeholder="I’d love to share cooking and keep the living room quiet after dinner."
+            onChange={(e) => setFlat({ wants: e.target.value })}
+          />
+          <span className="hint">
+            Visible before connecting. Leave out names, addresses, phone
+            numbers, links and social handles.
+          </span>
+        </label>
+      )}
       <div className="formFoot">
-        <button className="primary">
+        <button disabled={busy} className="primary">
           <Check />
           {d.me ? "Save changes" : "Create profile"}
         </button>
@@ -273,30 +327,46 @@ export function Editor({ ctx, mode }) {
 export function Filters({ ctx }) {
   const { filters, setFilters, close, d } = ctx;
   const [f, set] = useState(filters);
+  const apartment = ctx.portal === "apartment";
   return (
     <form
       className="stack"
       onSubmit={(e) => {
         e.preventDefault();
+        if (f.high && f.low && +f.low > +f.high)
+          return ctx.toast("Maximum rent must be at least the minimum.");
         setFilters(f);
         close();
       }}
     >
       <p className="hint">
-        Only MIT Manipal hostel profiles are shown. Filtering by branch includes
-        students who shared it with you.
+        {apartment
+          ? "Rent filters use the monthly rent per person, or the maximum budget for people searching together. Prices and locality don’t affect your match score."
+          : "Only hostel profiles are shown. Branch filters include students who shared it with you."}
       </p>
       <div className="fields">
+        {apartment && <FlatFilters f={f} set={set} people={d.people} />}
         {[
           [
             "Branch",
             "branch",
-            [...new Set(d.people.map((p) => p.branch).filter(Boolean))].sort(),
+            [
+              ...new Set(
+                d.people
+                  .filter((p) => portalOf(p) === ctx.portal)
+                  .map((p) => p.branch)
+                  .filter(Boolean),
+              ),
+            ].sort(),
           ],
           ["Year", "year", years],
           ["Gender", "gender", genders],
-          ["Block", "block", blocks],
-          ["Room type", "room", rooms],
+          ...(apartment
+            ? []
+            : [
+                ["Block", "block", blocks],
+                ["Room type", "room", rooms],
+              ]),
           ["Cooling", 9, factors[9][2]],
           ["Sleep", 0, factors[0][2]],
           ["Smoking", 2, factors[2][2]],
@@ -341,7 +411,7 @@ export function Agreement({ me, people }) {
     Chores: "Alternate sweeping and bin duty each week.",
     Expenses:
       "Agree before buying shared items. Split equally and settle every Sunday.",
-    Visitors: "Ask before inviting anyone. Follow hostel rules.",
+    Visitors: "Ask before inviting anyone. Follow house rules.",
   });
   return (
     <>

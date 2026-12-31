@@ -14,6 +14,8 @@ with sync_playwright() as pw:
     state = dict(allowed=True, me=None, people=[], saved=[], links={}, events=[], chats={},
                  blocked=[], admin=False, reports=[], suspendedProfiles=[])
     actions = []
+    apt = dict(state)
+    deployed = False
 
     def backend(route):
         req = route.request
@@ -28,6 +30,17 @@ with sync_playwright() as pw:
             return
         elif '/auth/v1/user' in req.url:
             body = user
+        elif '/rest/v1/rpc/buddy_v3' in req.url:
+            if deployed and req.post_data_json['portal']=='apartment':
+                data = req.post_data_json
+                if data['action']=='profile':
+                    assert 'block' not in data['payload']
+                    assert data['payload']['flat']['budget']=='13500'
+                    apt['me'] = dict(data['payload'], id=user['id'])
+                body = dict(apt, seed=state['me']) if data['action']=='read' else True
+            else:
+                route.fulfill(status=404,json={'code':'PGRST202','message':'migration pending'},headers={'Access-Control-Allow-Origin':'*'})
+                return
         elif '/rest/v1/rpc/buddy_v2' in req.url:
             data = req.post_data_json
             actions.append(data['action'])
@@ -51,6 +64,7 @@ with sync_playwright() as pw:
     page.route('https://bb-test.supabase.co/**', backend)
     page.route_web_socket('wss://bb-test.supabase.co/**', lambda ws: None)
     page.goto(origin)
+    click('Hostel · On Campus')
     page.get_by_text('Anyone with a Gmail account can join.', exact=False).wait_for()
     click('Continue with Google')
     page.get_by_label('Full name').fill('First Student')
@@ -78,11 +92,28 @@ with sync_playwright() as pw:
     page.get_by_role('button', name='Restore access').last.click()
     page.get_by_text('Suspended profiles · 0').wait_for()
     click('Close')
+    click('Switch portal · Hostel')
+    click('Apartment · Off Campus')
+    page.get_by_text('Apartment setup is still in progress.',exact=False).wait_for()
+    assert not page.get_by_text('Delete account',exact=True).count()
+    deployed=True
+    click('Check access')
+    page.get_by_text('Create your apartment profile').wait_for()
+    assert page.get_by_label('Full name').input_value()=='First Student'
+    click('Let’s find one')
+    page.get_by_label('Preferred locality').select_option('Tiger Circle')
+    page.get_by_label('Move-in date').fill('2027-08-01')
+    page.get_by_label('Max budget').fill('13500')
+    click('Create profile')
+    page.get_by_text('No new matches yet').wait_for()
+    assert apt['me']['flat']['area']=='Tiger Circle'
+    assert 'flat' not in state['me']
     click('Account menu')
     click('Sign out')
-    page.get_by_text('Join BunkBuddy').wait_for()
+    page.get_by_text('Where are you planning to',exact=False).wait_for()
     page.get_by_role('button', name='Explore demo').first.click()
-    page.get_by_text('Panda #4827').wait_for()
+    click('Hostel · On Campus')
+    page.get_by_text('Panda #4827').first.wait_for()
     assert not errors, errors
     print('Mock Google OAuth, signup, suspension, restore, sign-out and demo isolation passed.')
     browser.close()

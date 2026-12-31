@@ -6,7 +6,16 @@ Use a personal GitHub repository and a Vercel Hobby project. The source root con
 
 ## Upgrading an existing BunkBuddy database
 
-If the privacy upgrade is already active (buddy_v2), run only [supabase/gmail.sql](../supabase/gmail.sql) as the project owner in a new SQL Editor tab. If the original buddy API is still active, first run [supabase/privacy.sql](../supabase/privacy.sql) and confirm privacy_ready and old_api_locked. Never rerun setup.sql on an existing database. Do not reapply privacy.sql after gmail.sql.
+### Existing Gmail sign-in
+
+1. Deploy BunkBuddy 2.0. Until the new database function exists, Hostel can still use the Gmail-era API. Apartment shows a setup message and offers a fictional demo. The fallback runs only when the new function is missing.
+2. In the correct Supabase project, open a new SQL Editor tab. Copy and run the full [portals.sql](../supabase/portals.sql) file as the project owner. Use only this file if the Gmail update has already succeeded. The script checks that prerequisite and runs the migration in a transaction. Reapplying the same file preserves existing data.
+3. Confirm that `portals_ready` and `old_api_locked` are both true. Check `admins` and `hostel_profiles` against your previous counts. `apartment_profiles` starts at zero. Reload any open tabs because the previous API is now disabled. Existing links are treated as Hostel connections. No new Vercel variables, storage bucket or OAuth client are needed.
+4. Test each portal with an existing user and a new one. Verify that changes to one card leave the other unchanged. Try accepting an Apartment request from the Hostel inbox. A Hostel connection alone must never grant access to the Apartment gallery.
+
+### Older installations
+
+For a deployment that already has the privacy upgrade but still uses manual approvals, run [gmail.sql](../supabase/gmail.sql) first. If the original buddy API is still active, run [privacy.sql](../supabase/privacy.sql) before the Gmail upgrade. Do not repeat earlier scripts after upgrading. Then follow the Gmail sign-in instructions above.
 
 Before opening access, tell existing members that anyone with Gmail can now see visible anonymous cards, including users outside MIT. Members can hide their cards in **My profile**. Names and profile photos remain limited to accepted connections.
 
@@ -16,7 +25,7 @@ The Gmail migration preserves existing memberships, moderator roles, profile han
 
 Keep the deployment personal and non-commercial. Use only a Supabase Free project and Vercel Hobby. Stop if a provider requires a paid plan, payment method, paid add-on or plan change. Review [Vercel Hobby](https://vercel.com/docs/plans/hobby) and [Supabase plans](https://supabase.com/pricing) before launch. Free plans have usage limits and availability can change.
 
-1. Create a fresh dedicated Supabase Free project. In the SQL editor run supabase/setup.sql once as the project owner, followed by supabase/gmail.sql. Do not apply it to a database hosting another app. Deleting an account deletes its Auth identity for the entire project.
+1. Create a fresh dedicated Supabase Free project. In the SQL editor run supabase/setup.sql once as the project owner, followed by supabase/gmail.sql and then supabase/portals.sql. Do not apply it to a database hosting another app. Deleting an account deletes its Auth identity for the entire project.
 2. Add the first moderator using their exact verified sign-in address. Replace the example below first. Keep the private schema outside exposed API schemas.
 
 ```sql
@@ -34,12 +43,14 @@ values (lower('your-moderator@gmail.com'), true);
 
 - Confirm block eligibility with the hostel office. Adapt the block options and corresponding SQL validation if necessary. Do not imply official approval.
 - Establish a moderator contact, privacy notice, retention policy, abuse response process and consent flow appropriate for the actual student cohort. Decide how to handle underage students before any launch to them. Gmail access alone establishes neither age nor campus affiliation. Do not request identity document uploads, phone numbers or room numbers.
-- Run a two-browser test with two personal Gmail accounts and one non-Gmail Google account. Test automatic signup, denial for the new non-Gmail account, simultaneous requests, realtime delivery, blocking, suspension, restoration and deletion. Before accepting, check both accounts for aliases in discovery, saved cards, notifications, vacancy posts and requests. Verify that the buddy_v2 read response omits names, photos, bios, free-text listings and account identifiers for other students until acceptance. Check that disconnect hides identities again and that the blocked person can no longer send messages. Confirm backups and recovery arrangements independently.
+- Run a two-browser test with two personal Gmail accounts and one non-Gmail Google account. Test automatic signup, denial for the new non-Gmail account, simultaneous requests, realtime delivery, blocking, suspension, restoration and deletion. Before accepting, check both accounts for aliases in discovery, saved cards, notifications, vacancy posts and requests. Verify that the buddy_v3 read response omits names, photos, bios, hostel listing text, building names and Auth identifiers for other students until acceptance. Check that disconnect hides identities again and that the blocked person can no longer send messages. Confirm backups and recovery arrangements independently.
+- Apartment locality, costs, move-in date and written requirements are visible before acceptance. The public text checks cannot catch every identifying detail. Property photos and building names are private until a request originating in Apartment is accepted. Changing to **Let’s find one** clears the stored gallery, building name and rent when saved.
+- The app resizes property photos into JPEG data URLs, each capped at 120,000 characters. Up to three are held in a private PostgreSQL column and retrieved separately after an access check. Avoid faces, exact addresses and documents. Monitor database space and transfer as usage grows.
 - A hidden profile is still visible to established connections. Displayed answers include lifestyle information. Accepted chats are stored in PostgreSQL. The interface loads the latest 100 messages per connection and 30 events. Disconnecting or blocking removes shared chat history. The current report stores a reason and involved profile IDs. It does not capture chat transcripts.
 - The client receives the visible cohort, connected profiles with compressed photos and recent chats in one response. It suits a small pilot. Check bandwidth and database usage often. Add pagination, private object storage, incremental chat retrieval and server-side abuse throttling before campus-wide rollout. Free limits are a reason to pause expansion, never to auto-upgrade.
 
 ## Reproduce verification
 
-Run npm test and npm run offline. With Python Playwright and Chromium installed, run python tests/browser.py. Set CHROME if using a custom Chromium binary. The browser suite checks desktop and phone flows, downloads and layout widths. Local tests simulate Supabase Auth tables in PGlite and do not use live credentials.
+Run npm test and npm run offline. With Python Playwright and Chromium installed, run `python tests/browser.py` and `python tests/apartment_browser.py`. Set CHROME if using a custom Chromium binary. The browser suite checks desktop and phone flows, downloads and layout widths. Local tests simulate Supabase Auth tables in PGlite and do not use live credentials.
 
 For the network mock, build with VITE_SUPABASE_URL set to https://bb-test.supabase.co, VITE_SUPABASE_PUBLISHABLE_KEY set to sb_publishable_test. Serve dist at http://127.0.0.1:8193 and run python tests/live_mock.py. It intercepts requests locally using Playwright. Rebuild without test variables before deployment.

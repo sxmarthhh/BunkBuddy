@@ -4,7 +4,7 @@
 
 **BunkBuddy | React, JavaScript, PostgreSQL, Supabase, Vite**
 
-- Built an AI-assisted hostel roommate matching project for MIT Manipal with ten weighted lifestyle factors, reciprocal deal breakers and side-by-side comparisons.
+- Built an AI-assisted hostel and apartment roommate matching project for MIT Manipal with ten weighted lifestyle factors, reciprocal deal breakers and side-by-side comparisons.
 - Implemented a PostgreSQL access model for automatic Gmail access, suspensions, connection requests, messaging and blocking. Tested authorization locally using PGlite.
 - Added group recommendations for three or four students and a self-contained offline demo with fictional profiles.
 
@@ -28,6 +28,12 @@ For example, two students agree on everything except visitors. One chooses no gu
 
 **What does anonymous matching mean here?** Sign-in establishes who is using the app. Separately, the database decides what each viewer may see. A random public handle maps to an animal alias. Before acceptance, the response contains only allowed fields. Searching, saving, sending a request or reviewing a report does not unlock a name. After acceptance the two participants can see each other’s submitted profile, while a third student still sees an alias. Unusual traits may be recognizable, and a participant can remember previously shared information.
 
+**Why have two profiles?** A student might prefer different habits or deal breakers when sharing a bedroom versus renting a private room. One account owns both profiles. Creating a second profile copies initial preferences once. Each portal keeps independent edits, discovery and bookmarks. Rent and move-in date are filters. They have no effect on lifestyle similarity.
+
+**How do you protect property photos?** The database records the portal where each request started. A separate gallery read checks for an accepted Apartment connection or the owner. A Hostel connection alone cannot fetch those photos. The UI compresses each image before upload. Storing the small galleries in PostgreSQL keeps the pilot simple, but adds database and transfer overhead. A larger project could use private object storage with short-lived access links.
+
+**How do you upgrade an app that already has users?** The migration adds an optional Apartment profile and marks existing connections as Hostel connections. The updated React client can read older Hostel data while the migration is pending. A local database test creates two users and a chat before the upgrade, runs the migration twice and verifies that their conversation survives.
+
 **Why can’t a sender accept their own request?** The database uses the authenticated user ID and updates a pending row only if the caller is its recipient. A unique unordered-pair index prevents duplicate relationships. Messages require an accepted pair. A lock serializes simultaneous operations on that pair.
 
 **How is the demo different?** Demo data lives in browser storage and will not sync between devices. The live build uses a database function and private per-user update signals. OAuth and actual cross-device delivery still require testing in a configured hosted project.
@@ -36,4 +42,4 @@ For example, two students agree on everything except visitors. One chooses no gu
 
 ## One-minute demonstration
 
-Show the highest match and explain the visitor calculation. Change one required preference, compare two profiles and accept a sample request. Send a local message and demonstrate how blocking removes the connection. End with the privacy checks and one specific limitation you would fix before a larger launch.
+Show the highest match and explain the visitor calculation. Change one required preference, compare two profiles and accept a sample request. Send a local message and demonstrate how blocking removes the connection. Switch to Apartment, filter by rent and explain why a Hostel connection cannot access the property gallery. End with the privacy checks and one specific limitation you would fix before a larger launch.

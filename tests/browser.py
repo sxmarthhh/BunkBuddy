@@ -22,6 +22,7 @@ with sync_playwright() as pw:
         def menu(t):
             click('Account menu')
             click(t)
+        click('Hostel · On Campus')
         text('Panda #4827')
         assert p.locator('article').count()==12
         click('Dark mode')
@@ -124,7 +125,7 @@ with sync_playwright() as pw:
         click('Reset demo')
         click('Reset demo')
         menu('Exit demo')
-        click('Explore demo')
+        click('Hostel · On Campus')
         text('Panda #4827')
         for size in [320,375,390,540,768,900,1024,1280,1440]:
             p.set_viewport_size(dict(width=size,height=860))
