@@ -109,10 +109,58 @@ export function Messages({ ctx, selected, pick }) {
   const who = list.find((p) => p.id === selected) || list[0];
   const [draft, set] = useState("");
   const end = useRef();
-  const items = d.chats[who?.id] || [];
+  const preview = d.chats[who?.id] || [];
+  const latest = preview.at(-1)?.id;
+  const [thread, showThread] = useState(null);
+  const [again, retry] = useState(0);
+  const history = useRef(null);
+  const peer = who?.id;
+  const current =
+    thread?.peer === peer && thread?.version === d.version ? thread : null;
+  const items = d.paged ? current?.rows || [] : preview;
+  useEffect(() => {
+    if (!d.paged || !peer) {
+      history.current = null;
+      showThread(null);
+      return;
+    }
+    let active = true;
+    const before =
+      history.current?.peer === peer && history.current?.version === d.version
+        ? history.current.rows
+        : [];
+    const after = before.at(-1)?.id;
+    ctx
+      .rpc("thread", peer, { after: after || "0" })
+      .then((rows) => {
+        if (!active) return;
+        const next = {
+          peer,
+          version: d.version,
+          rows: [...before, ...rows].slice(-100),
+        };
+        history.current = next;
+        showThread(next);
+      })
+      .catch((err) => {
+        if (active) {
+          history.current = null;
+          showThread({
+            peer,
+            version: d.version,
+            rows: [],
+            error: err.message,
+          });
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [d.paged, peer, latest, again, d.version]);
+
   useEffect(() => {
     if (end.current) end.current.scrollTop = end.current.scrollHeight;
-  }, [items.length, who?.id]);
+  }, [items.length, items.at(-1)?.id, who?.id]);
   useEffect(() => set(""), [who?.id]);
   return (
     <>
@@ -170,10 +218,19 @@ export function Messages({ ctx, selected, pick }) {
               </button>
             </div>
             <div className="history" ref={end}>
-              {!items.length && (
-                <p className="hint">
-                  Ask about room preferences or study routines.
+              {d.paged && !current ? (
+                <p role="status">Loading messages…</p>
+              ) : current?.error ? (
+                <p role="alert">
+                  {current.error}{" "}
+                  <button onClick={() => retry((x) => x + 1)}>Retry</button>
                 </p>
+              ) : (
+                !items.length && (
+                  <p className="hint">
+                    Ask about room preferences or study routines.
+                  </p>
+                )
               )}
               {items.map((item, i) => (
                 <div key={i} className={"bubble " + (item.mine ? "mine" : "")}>

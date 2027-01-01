@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { Home, Switch, titles } from "./home";
 import { db, portalRpc, emailEnabled } from "./api";
+import { directoryCache } from "./directory";
 import { eligible } from "./matching";
 import { demoAction, startDemo, restoreDemo } from "./demo";
 import { Logo, Avatar, Modal } from "./ui";
@@ -214,7 +215,11 @@ function App() {
 }
 function Workspace({ demo, portal, navigate }) {
   const choose = (k) => navigate(k);
-  const rpc = (type, id, value) => portalRpc(portal, type, id, value);
+  const snapshot = useRef(null);
+  const needsFullRead = useRef(false);
+  const [directory, setDirectory] = useState(directoryCache);
+  const rpc = (type, id, value) =>
+    portalRpc(portal, type, id, value, !!snapshot.current?.paged);
   const [session, sessionSet] = useState(null),
     [d, update] = useState(() => (demo && portal ? loadDemo(portal) : null));
   const [loading, load] = useState(!!db && !demo),
@@ -250,8 +255,12 @@ function Workspace({ demo, portal, navigate }) {
         p: p?.id && title !== "Suspend account" ? { id: p.id } : p,
       });
   };
-  const find = (id) => d.people.find((p) => p.id === id);
+  const find = (id) =>
+    d.people.find((p) => p.id === id) || directory.cards.get(id);
   function reset() {
+    snapshot.current = null;
+    needsFullRead.current = false;
+    setDirectory(directoryCache());
     close();
     drop(false);
     pageSet("Discover");
@@ -333,14 +342,46 @@ function Workspace({ demo, portal, navigate }) {
     });
     return () => data.subscription.unsubscribe();
   }, [demo]);
-  async function refresh() {
+  async function refresh(activity = false) {
     if (!portal || !session || demo || currentId.current !== session.user.id)
       return;
     const n = ++seq.current;
     try {
-      const data = await rpc();
+      const base = snapshot.current;
+      if (activity !== true) needsFullRead.current = true;
+      const data =
+        !needsFullRead.current && base?.paged && base.me
+          ? await rpc("activity", null, { version: base.version })
+          : await rpc();
       if (n === seq.current) {
+        needsFullRead.current = false;
+        if (data.partial) {
+          snapshot.current = {
+            ...snapshot.current,
+            revision: data.revision,
+            chats: data.chats,
+            events: data.events,
+          };
+          update(snapshot.current);
+          return;
+        }
         if (!data.allowed) reset();
+        else {
+          snapshot.current = data;
+          // Do not preserve cached cards across a change to relationship permissions.
+          if (base?.version !== data.version) setChosen([]);
+          if (data.paged)
+            setDirectory((old) => {
+              const next = directoryCache();
+              if (
+                base?.me &&
+                base.me.id === data.me?.id &&
+                data.version === base.version
+              )
+                next.cards = new Map(old.cards);
+              return next;
+            });
+        }
         update(data.allowed ? data : null);
         fail(
           data.suspended
@@ -373,15 +414,20 @@ function Workspace({ demo, portal, navigate }) {
         .select("revision")
         .eq("id", session.user.id)
         .maybeSingle();
-      if (!error && data && revision !== data.revision) {
+      if (
+        !error &&
+        data &&
+        (snapshot.current?.revision ?? revision) !== data.revision
+      ) {
         revision = data.revision;
-        refresh();
+        refresh(true);
       }
     }, 60000);
     function resume() {
       if (!document.hidden) refresh();
     }
     document.addEventListener("visibilitychange", resume);
+    let pending;
     const channel = db
       .channel("changes-" + session.user.id)
       .on(
@@ -392,12 +438,16 @@ function Workspace({ demo, portal, navigate }) {
           table: "buddy_signal",
           filter: "id=eq." + session.user.id,
         },
-        () => refresh(),
+        () => {
+          clearTimeout(pending);
+          pending = setTimeout(() => refresh(true), 150);
+        },
       )
       .subscribe();
     return () => {
       seq.current++;
       clearInterval(interval);
+      clearTimeout(pending);
       document.removeEventListener("visibilitychange", resume);
       db.removeChannel(channel);
     };
@@ -415,8 +465,22 @@ function Workspace({ demo, portal, navigate }) {
         update(next);
         if (!save(key, next)) msg = "Changes available for this tab only.";
       } else {
+        const owner = currentId.current;
         await rpc(type, id, value);
-        await refresh();
+        if (owner !== currentId.current) return false;
+        if (d.paged && type === "save" && snapshot.current?.me) {
+          const state = snapshot.current;
+          const saved = value
+            ? [...new Set([...state.saved, id])]
+            : state.saved.filter((x) => x !== id);
+          snapshot.current = { ...state, saved };
+          update(snapshot.current);
+          directory.pages.clear();
+          if (page === "Saved") setDirectory(directoryCache());
+        } else if (d.paged && type === "seen" && snapshot.current?.me) {
+          snapshot.current = { ...snapshot.current, seen: Date.now() };
+          update(snapshot.current);
+        } else await refresh(type === "message");
       }
       if (type === "block" || type === "disconnect")
         setChosen(chosen.filter((item) => item !== id));
@@ -484,6 +548,8 @@ function Workspace({ demo, portal, navigate }) {
       </>
     );
   const ctx = {
+    directory,
+    rpc,
     portal,
     getPhotos: async (id) => {
       if (!demo) return rpc("gallery", id);

@@ -30,6 +30,9 @@ with sync_playwright() as pw:
             return
         elif '/auth/v1/user' in req.url:
             body = user
+        elif '/rest/v1/rpc/buddy_v4' in req.url:
+            route.fulfill(status=404,json={'code':'PGRST202','message':'upgrade pending'},headers={'Access-Control-Allow-Origin':'*'})
+            return
         elif '/rest/v1/rpc/buddy_v3' in req.url:
             if deployed and req.post_data_json['portal']=='apartment':
                 data = req.post_data_json

@@ -6,7 +6,8 @@ import {
   charge,
 } from "./apartment.js";
 import { FlatDetails } from "./apartment.jsx";
-import React, { useState, useRef } from "react";
+import { useDirectory } from "./directory";
+import React, { useState, useRef, useEffect } from "react";
 import {
   SlidersHorizontal,
   LockKeyhole,
@@ -105,60 +106,97 @@ export function Discover({ ctx, page }) {
   const saved = page === "Saved",
     listing = page === "Hostels";
   const apartment = ctx.portal === "apartment";
-  const list = d.people
-    .filter(
-      (p) =>
-        portalOf(p) === ctx.portal &&
-        !d.blocked.includes(p.id) &&
-        (saved
-          ? d.saved.includes(p.id)
-          : listing
-            ? p.vacancy
-            : !d.links[p.id] || d.links[p.id] === "outgoing") &&
-        (saved || eligible(d.me, p)) &&
-        [
-          p.branch,
-          p.name,
-          p.alias,
-          p.block,
-          p.year,
-          p.gender,
-          p.bio,
-          p.flat?.area,
-          p.flat?.wants,
-          p.flat?.bhk,
-          p.flat?.status,
-        ]
-          .join(" ")
-          .toLowerCase()
-          .includes(q.trim().toLowerCase()) &&
-        Object.entries(f).every(
-          ([k, v]) =>
-            !v ||
-            (k === "min"
-              ? score(d.me, p) >= v
-              : p.flat && (k in p.flat || k === "low" || k === "high")
-                ? apartmentFilter(p.flat, k, v)
-                : (isNaN(k) ? p[k] : answer(p, k)) === v),
-        ),
-    )
-    .sort((a, b) =>
-      sort === "Alias A–Z"
-        ? a.alias.localeCompare(b.alias)
-        : sort === "Lowest rent"
-          ? +price(a.flat) - price(b.flat)
-          : sort === "Move-in date"
-            ? a.flat.move.localeCompare(b.flat.move)
-            : sort === "Hostel block"
-              ? a.block.localeCompare(b.block, undefined, { numeric: true })
-              : score(d.me, b) - score(d.me, a),
-    );
+  const [offset, partition] = useState(0);
+  const toolbar = useRef(null);
+  const remote = useDirectory(ctx, {
+    q: q.trim().slice(0, 100),
+    sort,
+    filters: f,
+    section: page,
+    offset,
+  });
+  useEffect(() => {
+    partition(0);
+    move(0);
+  }, [q, sort, f]);
+  const total = remote?.total;
+  useEffect(() => {
+    if (offset > 0 && total != null && total <= offset)
+      partition(Math.max(0, offset - 20));
+  }, [offset, total]);
+  function turn(delta) {
+    partition((prev) => Math.max(0, prev + delta));
+    move(0);
+    toolbar.current?.scrollIntoView({ block: "start" });
+  }
+  const list = remote
+    ? remote.rows
+    : d.people
+        .filter(
+          (p) =>
+            portalOf(p) === ctx.portal &&
+            !d.blocked.includes(p.id) &&
+            (saved
+              ? d.saved.includes(p.id)
+              : listing
+                ? p.vacancy
+                : !d.links[p.id] || d.links[p.id] === "outgoing") &&
+            (saved || eligible(d.me, p)) &&
+            [
+              p.branch,
+              p.name,
+              p.alias,
+              p.block,
+              p.year,
+              p.gender,
+              p.bio,
+              p.flat?.area,
+              p.flat?.wants,
+              p.flat?.bhk,
+              p.flat?.status,
+            ]
+              .join(" ")
+              .toLowerCase()
+              .includes(q.trim().toLowerCase()) &&
+            Object.entries(f).every(
+              ([k, v]) =>
+                !v ||
+                (k === "min"
+                  ? score(d.me, p) >= v
+                  : p.flat && (k in p.flat || k === "low" || k === "high")
+                    ? apartmentFilter(p.flat, k, v)
+                    : (isNaN(k) ? p[k] : answer(p, k)) === v),
+            ),
+        )
+        .sort((a, b) =>
+          sort === "Alias A–Z"
+            ? a.alias.localeCompare(b.alias)
+            : sort === "Lowest rent"
+              ? +price(a.flat) - price(b.flat)
+              : sort === "Move-in date"
+                ? a.flat.move.localeCompare(b.flat.move)
+                : sort === "Hostel block"
+                  ? a.block.localeCompare(b.block, undefined, { numeric: true })
+                  : score(d.me, b) - score(d.me, a),
+        );
   const active = Object.values(f).filter(Boolean).length;
   const ci = cursor % list.length,
     p = list[ci];
   function next(delta, save = false) {
     if (save && !d.saved.includes(p.id))
       ctx.act("save", p.id, true, "Profile saved");
+    if (
+      remote &&
+      delta > 0 &&
+      ci === list.length - 1 &&
+      offset + list.length < total
+    )
+      return turn(20);
+    if (remote && delta < 0 && ci === 0 && offset > 0) {
+      turn(-20);
+      move(19);
+      return;
+    }
     move((ci + delta + list.length) % list.length);
   }
   return (
@@ -186,16 +224,19 @@ export function Discover({ ctx, page }) {
       ) : (
         <Hero open={open} apartment={apartment} />
       )}
-      <div className="toolbar">
+      <div className="toolbar" ref={toolbar} style={{ scrollMarginTop: 90 }}>
         <h2>
           {saved ? "Bookmarks" : listing ? "Open listings" : "Your matches"}{" "}
-          <span className="count">{list.length}</span>
+          <span className="count">
+            {remote?.loading ? "…" : (total ?? list.length)}
+          </span>
         </h2>
         <div className="tools">
           <label className="search">
             <Search />
             <input
               type="search"
+              maxLength={100}
               aria-label="Search profiles"
               placeholder="Search profiles"
               value={q}
@@ -269,7 +310,15 @@ export function Discover({ ctx, page }) {
           </button>
         </div>
       )}
-      {!list.length ? (
+      {remote?.loading ? (
+        <p className="empty" role="status">
+          Finding matches…
+        </p>
+      ) : remote?.error ? (
+        <Empty title={remote.error}>
+          <button onClick={remote.retry}>Retry</button>
+        </Empty>
+      ) : !list.length ? (
         <Empty
           title={
             active || q
@@ -309,7 +358,8 @@ export function Discover({ ctx, page }) {
       ) : swipe ? (
         <div className="swipe stack">
           <p className="hint">
-            Swipe right to save or left to skip · {ci + 1} of {list.length}
+            Swipe right to save or left to skip · {offset + ci + 1} of{" "}
+            {total ?? list.length}
           </p>
           <div
             key={p.id}
@@ -350,6 +400,24 @@ export function Discover({ ctx, page }) {
           {list.map((p) => (
             <Card p={p} key={p.id} ctx={ctx} listing={listing} />
           ))}
+        </div>
+      )}
+      {total > 20 && (
+        <div className="line wrap endTools" aria-label="Match pages">
+          <button disabled={!offset} onClick={() => turn(-20)}>
+            <ChevronLeft />
+            Previous
+          </button>
+          <span role="status">
+            {offset + 1}–{offset + list.length} of {total}
+          </span>
+          <button
+            disabled={offset + list.length >= total}
+            onClick={() => turn(20)}
+          >
+            Next
+            <ChevronRight />
+          </button>
         </div>
       )}
       {!saved && !listing && (
@@ -484,7 +552,12 @@ function meRows(apt) {
 }
 export function Compare({ ctx }) {
   const { d, chosen, open, toggle } = ctx;
-  const set = [d.me, ...chosen.map((id) => ctx.find(id)).filter(Boolean)];
+  const set = [
+    d.me,
+    ...chosen
+      .map((id) => ctx.find(id))
+      .filter((p) => p && portalOf(p) === ctx.portal),
+  ];
   const rows = [
     ["Gender", (p) => p.gender],
     ["Year", (p) => p.year],
@@ -538,7 +611,15 @@ export function Compare({ ctx }) {
 export function Group({ ctx }) {
   const [size, setSize] = useState("3");
   const { d, open } = ctx;
-  const candidates = d.people.filter(
+  const remote = useDirectory(ctx, { section: "Group", size });
+  if (remote?.loading) return <p role="status">Finding groups…</p>;
+  if (remote?.error)
+    return (
+      <Empty title={remote.error}>
+        <button onClick={remote.retry}>Retry</button>
+      </Empty>
+    );
+  const candidates = (remote?.rows || d.people).filter(
     (p) =>
       !d.blocked.includes(p.id) &&
       portalOf(p) === ctx.portal &&

@@ -1,0 +1,762 @@
+{
+  "default": {
+    "hostel": [
+      {
+        "label": "2.0 open",
+        "ok": 150,
+        "errors": 0,
+        "p50": 600.2,
+        "p95": 848.1,
+        "max": 873.9,
+        "meanBytes": 214345,
+        "meanGzip": 17964,
+        "wallMs": 2122
+      },
+      {
+        "label": "2.1 open",
+        "ok": 150,
+        "errors": 0,
+        "p50": 138.2,
+        "p95": 203.4,
+        "max": 212.4,
+        "meanBytes": 5098,
+        "meanGzip": 864,
+        "wallMs": 532
+      },
+      {
+        "label": "page two",
+        "ok": 150,
+        "errors": 0,
+        "p50": 71.1,
+        "p95": 84.2,
+        "max": 93,
+        "meanBytes": 4193,
+        "meanGzip": 598,
+        "wallMs": 262
+      },
+      {
+        "label": "filters",
+        "ok": 150,
+        "errors": 0,
+        "p50": 72,
+        "p95": 85.1,
+        "max": 91.1,
+        "meanBytes": 4185,
+        "meanGzip": 566,
+        "wallMs": 270
+      },
+      {
+        "label": "thread open",
+        "ok": 50,
+        "errors": 0,
+        "p50": 50.7,
+        "p95": 62.7,
+        "max": 63,
+        "meanBytes": 744,
+        "meanGzip": 163,
+        "wallMs": 69
+      },
+      {
+        "label": "send",
+        "ok": 50,
+        "errors": 0,
+        "p50": 54,
+        "p95": 76.7,
+        "max": 77.6,
+        "meanBytes": 4,
+        "meanGzip": 24,
+        "wallMs": 81
+      },
+      {
+        "label": "inbox delta",
+        "ok": 50,
+        "errors": 0,
+        "p50": 54.3,
+        "p95": 62,
+        "max": 67.3,
+        "meanBytes": 248,
+        "meanGzip": 166,
+        "wallMs": 67
+      },
+      {
+        "label": "thread delta",
+        "ok": 50,
+        "errors": 0,
+        "p50": 51.5,
+        "p95": 58.2,
+        "max": 59.1,
+        "meanBytes": 130,
+        "meanGzip": 104,
+        "wallMs": 59
+      },
+      {
+        "label": "send",
+        "ok": 50,
+        "errors": 0,
+        "p50": 43.3,
+        "p95": 57.5,
+        "max": 64.3,
+        "meanBytes": 4,
+        "meanGzip": 24,
+        "wallMs": 65
+      },
+      {
+        "label": "inbox delta",
+        "ok": 50,
+        "errors": 0,
+        "p50": 46.7,
+        "p95": 62.7,
+        "max": 65,
+        "meanBytes": 341,
+        "meanGzip": 175,
+        "wallMs": 67
+      },
+      {
+        "label": "thread delta",
+        "ok": 50,
+        "errors": 0,
+        "p50": 45.1,
+        "p95": 54.3,
+        "max": 58.2,
+        "meanBytes": 130,
+        "meanGzip": 104,
+        "wallMs": 58
+      },
+      {
+        "label": "send",
+        "ok": 50,
+        "errors": 0,
+        "p50": 48.8,
+        "p95": 62.9,
+        "max": 66.6,
+        "meanBytes": 4,
+        "meanGzip": 24,
+        "wallMs": 67
+      },
+      {
+        "label": "inbox delta",
+        "ok": 50,
+        "errors": 0,
+        "p50": 51.2,
+        "p95": 61.3,
+        "max": 62.7,
+        "meanBytes": 434,
+        "meanGzip": 181,
+        "wallMs": 69
+      },
+      {
+        "label": "thread delta",
+        "ok": 50,
+        "errors": 0,
+        "p50": 44.9,
+        "p95": 66.7,
+        "max": 80.3,
+        "meanBytes": 130,
+        "meanGzip": 103,
+        "wallMs": 85
+      },
+      {
+        "label": "bookmark",
+        "ok": 50,
+        "errors": 0,
+        "p50": 52.9,
+        "p95": 60.9,
+        "max": 61.8,
+        "meanBytes": 4,
+        "meanGzip": 24,
+        "wallMs": 63
+      },
+      {
+        "label": "request",
+        "ok": 50,
+        "errors": 0,
+        "p50": 41.2,
+        "p95": 58.2,
+        "max": 60.3,
+        "meanBytes": 4,
+        "meanGzip": 24,
+        "wallMs": 68
+      },
+      {
+        "label": "mixed",
+        "ok": 500,
+        "errors": 0,
+        "p50": 52.3,
+        "p95": 78.4,
+        "max": 85.7,
+        "meanBytes": 1228,
+        "meanGzip": 289,
+        "wallMs": 804
+      }
+    ],
+    "apartment": [
+      {
+        "label": "2.0 open",
+        "ok": 150,
+        "errors": 0,
+        "p50": 788.2,
+        "p95": 1004.3,
+        "max": 1022.2,
+        "meanBytes": 468092,
+        "meanGzip": 22788,
+        "wallMs": 2671
+      },
+      {
+        "label": "2.1 open",
+        "ok": 150,
+        "errors": 0,
+        "p50": 136.2,
+        "p95": 190.9,
+        "max": 206.8,
+        "meanBytes": 10771,
+        "meanGzip": 1214,
+        "wallMs": 525
+      },
+      {
+        "label": "page two",
+        "ok": 150,
+        "errors": 0,
+        "p50": 71.7,
+        "p95": 83.5,
+        "max": 87.3,
+        "meanBytes": 9206,
+        "meanGzip": 876,
+        "wallMs": 258
+      },
+      {
+        "label": "filters",
+        "ok": 150,
+        "errors": 0,
+        "p50": 71,
+        "p95": 82.8,
+        "max": 86.8,
+        "meanBytes": 9306,
+        "meanGzip": 896,
+        "wallMs": 268
+      },
+      {
+        "label": "thread open",
+        "ok": 50,
+        "errors": 0,
+        "p50": 48.4,
+        "p95": 54.9,
+        "max": 57,
+        "meanBytes": 744,
+        "meanGzip": 163,
+        "wallMs": 57
+      },
+      {
+        "label": "send",
+        "ok": 50,
+        "errors": 0,
+        "p50": 53.4,
+        "p95": 73.2,
+        "max": 74.7,
+        "meanBytes": 4,
+        "meanGzip": 24,
+        "wallMs": 76
+      },
+      {
+        "label": "inbox delta",
+        "ok": 50,
+        "errors": 0,
+        "p50": 46.7,
+        "p95": 58,
+        "max": 64.4,
+        "meanBytes": 248,
+        "meanGzip": 166,
+        "wallMs": 65
+      },
+      {
+        "label": "thread delta",
+        "ok": 50,
+        "errors": 0,
+        "p50": 47.5,
+        "p95": 54.4,
+        "max": 55.6,
+        "meanBytes": 130,
+        "meanGzip": 104,
+        "wallMs": 62
+      },
+      {
+        "label": "send",
+        "ok": 50,
+        "errors": 0,
+        "p50": 46.5,
+        "p95": 64.2,
+        "max": 67.6,
+        "meanBytes": 4,
+        "meanGzip": 24,
+        "wallMs": 68
+      },
+      {
+        "label": "inbox delta",
+        "ok": 50,
+        "errors": 0,
+        "p50": 41.9,
+        "p95": 56.5,
+        "max": 57.8,
+        "meanBytes": 341,
+        "meanGzip": 175,
+        "wallMs": 58
+      },
+      {
+        "label": "thread delta",
+        "ok": 50,
+        "errors": 0,
+        "p50": 39.7,
+        "p95": 49,
+        "max": 50.5,
+        "meanBytes": 130,
+        "meanGzip": 104,
+        "wallMs": 55
+      },
+      {
+        "label": "send",
+        "ok": 50,
+        "errors": 0,
+        "p50": 43.2,
+        "p95": 58.3,
+        "max": 61.2,
+        "meanBytes": 4,
+        "meanGzip": 24,
+        "wallMs": 61
+      },
+      {
+        "label": "inbox delta",
+        "ok": 50,
+        "errors": 0,
+        "p50": 43.7,
+        "p95": 50.9,
+        "max": 51.9,
+        "meanBytes": 434,
+        "meanGzip": 180,
+        "wallMs": 52
+      },
+      {
+        "label": "thread delta",
+        "ok": 50,
+        "errors": 0,
+        "p50": 41.4,
+        "p95": 57.4,
+        "max": 61.4,
+        "meanBytes": 130,
+        "meanGzip": 104,
+        "wallMs": 62
+      },
+      {
+        "label": "bookmark",
+        "ok": 50,
+        "errors": 0,
+        "p50": 50.7,
+        "p95": 60.4,
+        "max": 63,
+        "meanBytes": 4,
+        "meanGzip": 24,
+        "wallMs": 64
+      },
+      {
+        "label": "request",
+        "ok": 50,
+        "errors": 0,
+        "p50": 53.8,
+        "p95": 71.4,
+        "max": 72.8,
+        "meanBytes": 4,
+        "meanGzip": 24,
+        "wallMs": 74
+      },
+      {
+        "label": "mixed",
+        "ok": 500,
+        "errors": 0,
+        "p50": 49.7,
+        "p95": 68.3,
+        "max": 96.3,
+        "meanBytes": 2446,
+        "meanGzip": 415,
+        "wallMs": 749
+      }
+    ]
+  },
+  "oneCPU": {
+    "hostel": [
+      {
+        "label": "2.0 open",
+        "ok": 150,
+        "errors": 0,
+        "p50": 3344.1,
+        "p95": 3497.6,
+        "max": 3507.8,
+        "meanBytes": 214345,
+        "meanGzip": 17964,
+        "wallMs": 10276
+      },
+      {
+        "label": "2.1 open",
+        "ok": 150,
+        "errors": 0,
+        "p50": 814.6,
+        "p95": 1071,
+        "max": 1082.2,
+        "meanBytes": 5098,
+        "meanGzip": 864,
+        "wallMs": 2836
+      },
+      {
+        "label": "page two",
+        "ok": 150,
+        "errors": 0,
+        "p50": 397,
+        "p95": 480,
+        "max": 501,
+        "meanBytes": 4193,
+        "meanGzip": 598,
+        "wallMs": 1393
+      },
+      {
+        "label": "filters",
+        "ok": 150,
+        "errors": 0,
+        "p50": 455.1,
+        "p95": 458.4,
+        "max": 470.1,
+        "meanBytes": 4185,
+        "meanGzip": 566,
+        "wallMs": 1357
+      },
+      {
+        "label": "thread open",
+        "ok": 50,
+        "errors": 0,
+        "p50": 234,
+        "p95": 284.4,
+        "max": 304.4,
+        "meanBytes": 744,
+        "meanGzip": 163,
+        "wallMs": 322
+      },
+      {
+        "label": "send",
+        "ok": 50,
+        "errors": 0,
+        "p50": 310.5,
+        "p95": 396.7,
+        "max": 399.3,
+        "meanBytes": 4,
+        "meanGzip": 24,
+        "wallMs": 400
+      },
+      {
+        "label": "inbox delta",
+        "ok": 50,
+        "errors": 0,
+        "p50": 281.1,
+        "p95": 305.6,
+        "max": 310.2,
+        "meanBytes": 248,
+        "meanGzip": 166,
+        "wallMs": 310
+      },
+      {
+        "label": "thread delta",
+        "ok": 50,
+        "errors": 0,
+        "p50": 292.9,
+        "p95": 302.4,
+        "max": 305.2,
+        "meanBytes": 130,
+        "meanGzip": 105,
+        "wallMs": 306
+      },
+      {
+        "label": "send",
+        "ok": 50,
+        "errors": 0,
+        "p50": 303.9,
+        "p95": 372,
+        "max": 375.5,
+        "meanBytes": 4,
+        "meanGzip": 24,
+        "wallMs": 376
+      },
+      {
+        "label": "inbox delta",
+        "ok": 50,
+        "errors": 0,
+        "p50": 260.9,
+        "p95": 301.2,
+        "max": 304.3,
+        "meanBytes": 341,
+        "meanGzip": 176,
+        "wallMs": 305
+      },
+      {
+        "label": "thread delta",
+        "ok": 50,
+        "errors": 0,
+        "p50": 247.1,
+        "p95": 281.5,
+        "max": 284.7,
+        "meanBytes": 130,
+        "meanGzip": 105,
+        "wallMs": 285
+      },
+      {
+        "label": "send",
+        "ok": 50,
+        "errors": 0,
+        "p50": 257.8,
+        "p95": 320,
+        "max": 322.9,
+        "meanBytes": 4,
+        "meanGzip": 24,
+        "wallMs": 323
+      },
+      {
+        "label": "inbox delta",
+        "ok": 50,
+        "errors": 0,
+        "p50": 254.8,
+        "p95": 300.7,
+        "max": 303.3,
+        "meanBytes": 434,
+        "meanGzip": 182,
+        "wallMs": 304
+      },
+      {
+        "label": "thread delta",
+        "ok": 50,
+        "errors": 0,
+        "p50": 273.1,
+        "p95": 279.4,
+        "max": 279.8,
+        "meanBytes": 130,
+        "meanGzip": 104,
+        "wallMs": 280
+      },
+      {
+        "label": "bookmark",
+        "ok": 50,
+        "errors": 0,
+        "p50": 328.5,
+        "p95": 329.4,
+        "max": 334.4,
+        "meanBytes": 4,
+        "meanGzip": 24,
+        "wallMs": 335
+      },
+      {
+        "label": "request",
+        "ok": 50,
+        "errors": 0,
+        "p50": 257,
+        "p95": 406.6,
+        "max": 413.1,
+        "meanBytes": 4,
+        "meanGzip": 24,
+        "wallMs": 413
+      },
+      {
+        "label": "mixed",
+        "ok": 500,
+        "errors": 0,
+        "p50": 344.2,
+        "p95": 415.2,
+        "max": 464.6,
+        "meanBytes": 1229,
+        "meanGzip": 290,
+        "wallMs": 4039
+      }
+    ],
+    "apartment": [
+      {
+        "label": "2.0 open",
+        "ok": 150,
+        "errors": 0,
+        "p50": 5145.1,
+        "p95": 6187.7,
+        "max": 6198.1,
+        "meanBytes": 468092,
+        "meanGzip": 22788,
+        "wallMs": 16455
+      },
+      {
+        "label": "2.1 open",
+        "ok": 150,
+        "errors": 0,
+        "p50": 917.6,
+        "p95": 1201.8,
+        "max": 1211.3,
+        "meanBytes": 10771,
+        "meanGzip": 1214,
+        "wallMs": 3088
+      },
+      {
+        "label": "page two",
+        "ok": 150,
+        "errors": 0,
+        "p50": 562.2,
+        "p95": 608,
+        "max": 619.2,
+        "meanBytes": 9206,
+        "meanGzip": 876,
+        "wallMs": 1793
+      },
+      {
+        "label": "filters",
+        "ok": 150,
+        "errors": 0,
+        "p50": 475.4,
+        "p95": 553,
+        "max": 556.4,
+        "meanBytes": 9306,
+        "meanGzip": 896,
+        "wallMs": 1568
+      },
+      {
+        "label": "thread open",
+        "ok": 50,
+        "errors": 0,
+        "p50": 332.5,
+        "p95": 336.4,
+        "max": 339.9,
+        "meanBytes": 744,
+        "meanGzip": 163,
+        "wallMs": 340
+      },
+      {
+        "label": "send",
+        "ok": 50,
+        "errors": 0,
+        "p50": 344.1,
+        "p95": 436.3,
+        "max": 442,
+        "meanBytes": 4,
+        "meanGzip": 24,
+        "wallMs": 442
+      },
+      {
+        "label": "inbox delta",
+        "ok": 50,
+        "errors": 0,
+        "p50": 296.5,
+        "p95": 338.1,
+        "max": 343.6,
+        "meanBytes": 248,
+        "meanGzip": 166,
+        "wallMs": 344
+      },
+      {
+        "label": "thread delta",
+        "ok": 50,
+        "errors": 0,
+        "p50": 288.8,
+        "p95": 340.5,
+        "max": 341.6,
+        "meanBytes": 130,
+        "meanGzip": 105,
+        "wallMs": 342
+      },
+      {
+        "label": "send",
+        "ok": 50,
+        "errors": 0,
+        "p50": 288,
+        "p95": 470.5,
+        "max": 473.3,
+        "meanBytes": 4,
+        "meanGzip": 24,
+        "wallMs": 473
+      },
+      {
+        "label": "inbox delta",
+        "ok": 50,
+        "errors": 0,
+        "p50": 281.5,
+        "p95": 329.1,
+        "max": 330.1,
+        "meanBytes": 341,
+        "meanGzip": 176,
+        "wallMs": 339
+      },
+      {
+        "label": "thread delta",
+        "ok": 50,
+        "errors": 0,
+        "p50": 277,
+        "p95": 322.1,
+        "max": 323.2,
+        "meanBytes": 130,
+        "meanGzip": 105,
+        "wallMs": 323
+      },
+      {
+        "label": "send",
+        "ok": 50,
+        "errors": 0,
+        "p50": 272.8,
+        "p95": 344.8,
+        "max": 347.8,
+        "meanBytes": 4,
+        "meanGzip": 24,
+        "wallMs": 348
+      },
+      {
+        "label": "inbox delta",
+        "ok": 50,
+        "errors": 0,
+        "p50": 301.3,
+        "p95": 330.7,
+        "max": 334.1,
+        "meanBytes": 434,
+        "meanGzip": 182,
+        "wallMs": 334
+      },
+      {
+        "label": "thread delta",
+        "ok": 50,
+        "errors": 0,
+        "p50": 271.9,
+        "p95": 314.3,
+        "max": 314.4,
+        "meanBytes": 130,
+        "meanGzip": 104,
+        "wallMs": 315
+      },
+      {
+        "label": "bookmark",
+        "ok": 50,
+        "errors": 0,
+        "p50": 332.1,
+        "p95": 346.1,
+        "max": 347.3,
+        "meanBytes": 4,
+        "meanGzip": 24,
+        "wallMs": 348
+      },
+      {
+        "label": "request",
+        "ok": 50,
+        "errors": 0,
+        "p50": 321.7,
+        "p95": 322.2,
+        "max": 323.1,
+        "meanBytes": 4,
+        "meanGzip": 24,
+        "wallMs": 323
+      },
+      {
+        "label": "mixed",
+        "ok": 500,
+        "errors": 0,
+        "p50": 341.8,
+        "p95": 528.1,
+        "max": 637.5,
+        "meanBytes": 2447,
+        "meanGzip": 416,
+        "wallMs": 4211
+      }
+    ]
+  }
+}

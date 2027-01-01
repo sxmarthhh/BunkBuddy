@@ -1,3 +1,4 @@
+import { Photo } from "./photo";
 import React, { useState, useEffect } from "react";
 import {
   Camera,
@@ -254,7 +255,7 @@ export function ApartmentFields({
               <div className="line wrap">
                 {gallery.map((src, i) => (
                   <div className="photoTile" key={i}>
-                    <img src={src} alt={"Room " + (i + 1)} />
+                    <Photo src={src} alt={"Room " + (i + 1)} />
                     <button
                       type="button"
                       aria-label={"Remove room photo " + (i + 1)}
@@ -299,10 +300,11 @@ export function ApartmentFields({
   );
 }
 
-export function FlatFilters({ f, set, people }) {
+export function FlatFilters({ f, set, people, localities = [] }) {
   const places = [
     ...new Set([
       ...areas.slice(0, -1),
+      ...localities,
       ...people.filter((p) => p.flat).map((p) => p.flat.area),
     ]),
   ].sort();
@@ -369,7 +371,7 @@ function Photos({ ctx, id }) {
   if (!items.length) return null;
   return (
     <div className="flatGallery">
-      <img alt={"Apartment photo " + (pos + 1)} src={items[pos]} />
+      <Photo alt={"Apartment photo " + (pos + 1)} src={items[pos]} />
       {items.length > 1 && (
         <div className="line between">
           <button

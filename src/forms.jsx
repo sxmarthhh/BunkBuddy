@@ -345,19 +345,28 @@ export function Filters({ ctx }) {
           : "Only hostel profiles are shown. Branch filters include students who shared it with you."}
       </p>
       <div className="fields">
-        {apartment && <FlatFilters f={f} set={set} people={d.people} />}
+        {apartment && (
+          <FlatFilters
+            f={f}
+            set={set}
+            people={d.people}
+            localities={ctx.directory.areas}
+          />
+        )}
         {[
           [
             "Branch",
             "branch",
-            [
-              ...new Set(
-                d.people
-                  .filter((p) => portalOf(p) === ctx.portal)
-                  .map((p) => p.branch)
-                  .filter(Boolean),
-              ),
-            ].sort(),
+            d.paged
+              ? programs
+              : [
+                  ...new Set(
+                    d.people
+                      .filter((p) => portalOf(p) === ctx.portal)
+                      .map((p) => p.branch)
+                      .filter(Boolean),
+                  ),
+                ].sort(),
           ],
           ["Year", "year", years],
           ["Gender", "gender", genders],

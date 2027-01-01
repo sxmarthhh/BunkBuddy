@@ -1,3 +1,4 @@
+import { Photo } from "./photo";
 import { charge, moveDate } from "./apartment.js";
 import Mascot from "./Mascot";
 import React, { useRef, useEffect } from "react";
@@ -65,7 +66,7 @@ export function Avatar({ person: p, size = 42 }) {
       }}
     >
       {p.photo ? (
-        <img alt="" src={p.photo} />
+        <Photo alt="" src={p.photo} portal={p.flat ? "apartment" : "hostel"} />
       ) : i == null ? (
         p.name
           .trim()

@@ -1,4 +1,4 @@
-# BunkBuddy 2.0
+# BunkBuddy 2.1
 
 Find roommates for a hostel on campus or an apartment around MIT Manipal. BunkBuddy is an independent student project built with React, Vite, Supabase Auth and PostgreSQL. It does not verify enrollment, assign hostel rooms, verify properties or collect payments.
 
@@ -14,7 +14,13 @@ Choose **Hostel · On Campus** or **Apartment · Off Campus**, then sign in with
 
 Connections, messages, reports, blocks and suspensions apply across the account. A pair can have one pending request or accepted connection at a time. The portal where the request started determines which profile is shared, even when accepting it from the other inbox.
 
-**Upgrading an existing Gmail-enabled deployment?** Deploy the updated app, then run only [portals.sql](supabase/portals.sql) in the Supabase SQL Editor. See the [launch guide](docs/LAUNCH.md) for first-time installs and verification.
+## Version 2.1
+
+PostgreSQL ranks matches and sends 20 cards at a time. The browser reuses recent anonymous pages, loads private photos on demand and retrieves new messages by ID. Account limits reduce bursts of requests and spam.
+
+In a [local load test](docs/LOAD_TEST.md) with 1,000 fictional profiles and 50 concurrent users, the average initial response fell from 214 KB to 5 KB for Hostel and from 468 KB to 11 KB for Apartment. These numbers measure uncompressed JSON for the test data. Hosted service limits and actual user traffic still matter.
+
+**Upgrading from 2.0?** Deploy the updated client and run only [scale.sql](supabase/scale.sql) in the Supabase SQL Editor. See the [launch guide](docs/LAUNCH.md) for other versions and verification.
 
 ## What other users can see
 
@@ -63,7 +69,7 @@ flowchart TD
  A[React client] --> B{Mode}
  B -->|Demo| C[Local fictional data]
  B -->|Live| D[Supabase Auth]
- D --> E[Authenticated buddy_v3 function]
+ D --> E[Authenticated buddy_v4 function]
  E --> F{Eligible account without suspension}
  F -->|No| G[Access screen]
  F -->|Yes| H[Private PostgreSQL tables]
@@ -71,7 +77,7 @@ flowchart TD
  I -->|Refresh| A
 ```
 
-The fictional demo uses a local action handler. The live client calls one PostgreSQL function. PostgreSQL checks the signed-in identity, Gmail eligibility or previous membership, suspension status, profile visibility, blocks, sender and recipient before performing the requested action. A per-user revision row prompts a refresh after requests, chat and connection changes. The client also checks the revision every minute while the tab is visible and refreshes on returning to the tab.
+The fictional demo uses a local action handler. The live client calls one PostgreSQL function for application data and uses authenticated Storage requests for new images. PostgreSQL checks the signed-in identity, Gmail eligibility or previous membership, suspension status, profile visibility, blocks, sender and recipient before performing the requested action. A per-user revision row prompts a refresh after requests, chat and connection changes. The client also checks the revision every minute while the tab is visible and refreshes on returning to the tab.
 
 | Path | Responsibility |
 | --- | --- |
@@ -79,6 +85,9 @@ The fictional demo uses a local action handler. The live client calls one Postgr
 | src/apartment.js, src/apartment.jsx | Apartment fields, optional costs, filter logic, image compression and gallery |
 | src/matching.js | Normalized scores, hard requirements and group ranking |
 | src/main.jsx, src/api.js | Session, access, navigation, data updates and realtime |
+| src/directory.js, src/photo.jsx | Short-lived page cache and lazy private image downloads |
+| supabase/scale.sql | Version 2.1 paging, matching, incremental chat reads, rate limits and Storage policies |
+| tests/load | Isolated PostgreSQL benchmark and concurrent browser tests |
 | src/demo.js | Fictional profiles and local actions |
 | src/discover.jsx, src/ui.jsx | Search, cards, swipe, comparison and match explanations |
 | src/forms.jsx, src/social.jsx | Profiles, agreements, vacancies, messaging, moderation |

@@ -6,6 +6,7 @@
 
 - Built an AI-assisted hostel and apartment roommate matching project for MIT Manipal with ten weighted lifestyle factors, reciprocal deal breakers and side-by-side comparisons.
 - Implemented a PostgreSQL access model for automatic Gmail access, suspensions, connection requests, messaging and blocking. Tested authorization locally using PGlite.
+- Tested 1,000 synthetic profiles with 50 concurrent local users. Server-side filtering and 20-card pages reduced the average initial uncompressed JSON response by about 98% on the fixture.
 - Added group recommendations for three or four students and a self-contained offline demo with fictional profiles.
 
 Keep statements you can demonstrate and explain. Identify the parts you designed, your use of AI for implementation and how you verified the result. Add a public URL, usage metrics or claims of live deployment only after verifying them.
@@ -22,7 +23,7 @@ For example, two students agree on everything except visitors. One chooses no gu
 
 **Why use these weights?** They are explicit project design choices. Someone can inspect how each answer changed their result. A future study could ask consenting users for feedback and evaluate different weights.
 
-**How expensive is matching?** Comparing one student with n profiles checks ten factors each, then sorts the results in O(n log n) time. The matching calculation alone is O(n). The client currently fetches all allowed profiles.
+**How expensive is matching?** Comparing one student with n profiles checks ten factors each, then sorts the results in O(n log n) time. The matching calculation alone is O(n). PostgreSQL computes the score with integer half-points. It can use a bounded sort for the first page. The browser receives only 20 cards at a time. Pagination limits transfer and rendering, but computing the full count and ranking still requires scanning eligible candidates.
 
 **Why compare every pair?** Two students may each fit the viewer and be incompatible with each other. For a trio, average all three pair scores. For four students, average six. Reject a team if any pair violates a required preference. Shortlisting 24 candidates limits four-person search to 2,024 teams. It can miss a stronger group outside the shortlist. The result is a suggestion, with room eligibility checked separately.
 
@@ -30,7 +31,7 @@ For example, two students agree on everything except visitors. One chooses no gu
 
 **Why have two profiles?** A student might prefer different habits or deal breakers when sharing a bedroom versus renting a private room. One account owns both profiles. Creating a second profile copies initial preferences once. Each portal keeps independent edits, discovery and bookmarks. Rent and move-in date are filters. They have no effect on lifestyle similarity.
 
-**How do you protect property photos?** The database records the portal where each request started. A separate gallery read checks for an accepted Apartment connection or the owner. A Hostel connection alone cannot fetch those photos. The UI compresses each image before upload. Storing the small galleries in PostgreSQL keeps the pilot simple, but adds database and transfer overhead. A larger project could use private object storage with short-lived access links.
+**How do you protect property photos?** The database records the portal where each request started. A separate gallery read checks for an accepted Apartment connection or the owner. A Hostel connection alone cannot fetch those photos. The UI compresses each image before upload. New photos go to a private bucket. A random reserved path associates an upload with the owner. A Storage read policy checks the accepted relationship for downloads by another person. Existing inline photos are supported during migration.
 
 **How do you upgrade an app that already has users?** The migration adds an optional Apartment profile and marks existing connections as Hostel connections. The updated React client can read older Hostel data while the migration is pending. A local database test creates two users and a chat before the upgrade, runs the migration twice and verifies that their conversation survives.
 
@@ -38,7 +39,9 @@ For example, two students agree on everything except visitors. One chooses no gu
 
 **How is the demo different?** Demo data lives in browser storage and will not sync between devices. The live build uses a database function and private per-user update signals. OAuth and actual cross-device delivery still require testing in a configured hosted project.
 
-**How would you scale it?** Start with cohort and eligibility filters in SQL, page the results, load photos and chats lazily and use a per-thread cursor for older messages. Monitor response size and error rate before broadening the pilot.
+**How would you scale it?** The current design indexes anonymous cards when a profile changes. It caches recent pages for 15 seconds in memory. An open chat requests notes after its highest message ID. The next bottlenecks are directory scans, accounts with large contact lists, photo transfer and shared CPU. Test with representative data before changing infrastructure.
+
+**What did you test?** The [benchmark](LOAD_TEST.md) compares the previous read with the new account read plus first page on local PostgreSQL. The browser run uses 50 isolated sessions and synthetic data. It cannot establish a production user count, uptime or monthly capacity. Describe these as simulated users in an interview.
 
 ## One-minute demonstration
 
